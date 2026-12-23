@@ -276,7 +276,8 @@ jobs:
           skip_200 = "200-v7.1-driver-core-kconfig-deferred-probe-timeout.patch"
           skip_211_01 = "211-01-v6.19-bitfield-Add-less-checking-__FIELD_-GET-PREP.patch"
           skip_211_02 = "211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02)
+          skip_434 = "434-v6.19-mtd-spinand-esmt-add-support-for-F50L1G41LC.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -294,6 +295,18 @@ jobs:
               "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
               "upstream_binding=Documentation/devicetree/bindings/nvmem/layouts/u-boot,env.yaml has env-size schema and the env-size = <0x20000> example.",
               "upstream_parser=drivers/nvmem/layouts/u-boot-env.c uses device_property_read_u32(dev, \"env-size\", &env_size).",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-434-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_434}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already includes ESMT F50L1G41LC support across the SPI-NAND core, esmt.c and spinand.h, including a superset of the patch's metadata; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/mtd/nand/spi/core.c line 1382 registers &esmt_8c_spinand_manufacturer; drivers/mtd/nand/spi/esmt.c line 15 defines SPINAND_MFR_ESMT_8C 0x8c, lines 189-201 define esmt_8c_spinand_table with SPINAND_INFO(\"F50L1G41LC\", ..., 0x2C) and lines 243-249 define esmt_8c_spinand_manufacturer; include/linux/mtd/spinand.h line 435 declares esmt_8c_spinand_manufacturer.",
+              "rejected_hunks=core.c line 1245, esmt.c line 12 and spinand.h line 360 hunks fail because their post-image entries already exist at the shifted upstream lines above. esmt.c also already has extra SPINAND_USER_OTP_INFO/SPINAND_FACT_OTP_INFO metadata at lines 199-200, beyond the patch. No rebase or replacement patch is needed.",
               "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-050-handling.txt").write_text("\n".join([
@@ -438,6 +451,9 @@ jobs:
             fi
             if [ -f source-audit/probe-211-02-handling.txt ]; then
               echo "probe_211_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-434-handling.txt ]; then
+              echo "probe_434_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
