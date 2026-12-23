@@ -280,7 +280,8 @@ jobs:
           skip_435 = "435-v6.19-mtd-spinand-add-support-for-FudanMicro-FM25S01BI3.patch"
           skip_436 = "436-v7.3-mtd-spinand-add-support-for-HeYangTek-HYF1GQ4UDACAE.patch"
           skip_436_fmsh = "436-v7.3-mtd-spinand-fmsh-add-support-for-FM25G01B-FM25G02B.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh)
+          skip_437_fmsh = "437-v7.3-mtd-spinand-fmsh-fix-FM25G01B-FM25G02B-Quad-IO-read-dummy-cycles.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -311,6 +312,18 @@ jobs:
               "upstream_evidence=drivers/mtd/nand/spi/fmsh.c already defines FM25G01B_STATUS_ECC_* at lines 12-20; fm25g01b_ooblayout_ecc/free at lines 55-78, fm25g01b_ecc_get_status at lines 80-113 and fm25g01b_ooblayout at lines 183-186; and the SPINAND_INFO(\"FM25G01B\", ... 0xd1, NAND_MEMORG(1,2048,128,64,1024,21,...)) and SPINAND_INFO(\"FM25G02B\", ... 0xd2, NAND_MEMORG(1,2048,128,64,2048,41,...)) entries at lines 199-218 with their cache op variants and ECC info.",
               "rejected_hunks=The rejected Hunk #4 at line 188 only re-adds the two FM25G01B/FM25G02B table entries already present at lines 199-218; the earlier three hunks were fuzzy-matched duplicates around existing definitions. Upstream equals the patch post-image with no missing logic, so no rebase or replacement patch is needed.",
               "scope=Only this single 436-fmsh patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies (including the separate 436 HeYangTek patch) are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-437-fmsh-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_437_fmsh}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/mtd/nand/spi/fmsh.c already contains the dedicated FM25G Quad-IO read-cache variants with one dummy byte and both FM25G01B/FM25G02B entries already use them; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/mtd/nand/spi/fmsh.c lines 47-53 already define fm25g_read_cache_variants with SPINAND_PAGE_READ_FROM_CACHE_1S_4S_4S_OP(0, 1, NULL, 0, 0) (one dummy byte); the FM25G01B SPINAND_INFO at line 203 and the FM25G02B SPINAND_INFO at line 213 already pass &fm25g_read_cache_variants.",
+              "rejected_hunks=Hunk #2 at line 200 and Hunk #3 at line 210 expect the older &read_cache_variants argument and fail because upstream already has &fm25g_read_cache_variants at lines 203 and 213; the first hunk only fuzzy-matched the already-present fm25g_read_cache_variants definition at lines 47-53. Upstream equals the patch post-image with no missing logic, so no rebase or replacement patch is needed.",
+              "scope=Only this single 437-fmsh patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-436-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -502,6 +515,9 @@ jobs:
             fi
             if [ -f source-audit/probe-436-fmsh-handling.txt ]; then
               echo "probe_436_fmsh_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-437-fmsh-handling.txt ]; then
+              echo "probe_437_fmsh_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
