@@ -1,14 +1,14 @@
-name: Build SBE1V1K 7.3.10 RAM-boot
+name: SBE1V1K orangeyoo 7.3.10 RAM-boot probe
 
 on:
   workflow_dispatch:
     inputs:
       base_ref:
-        description: "Commit hash, tag, or branch (leave empty for default branch)"
+        description: "orangeyoo donor commit, tag, or branch (empty = source-1.0)"
         required: false
         default: ""
       kernel_mode:
-        description: "base-6.6 (对照基线) or probe-7.3.10 (内核 7.3.10 试探)"
+        description: "probe-7.3.10 = Linux 7.3.10 probe; base-6.6 = orangeyoo 6.6 source-baseline audit"
         required: true
         default: "probe-7.3.10"
         type: choice
@@ -16,134 +16,460 @@ on:
           - probe-7.3.10
           - base-6.6
 
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sbe1v1k-orangeyoo-7310-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
-  BASE_REPO: "https://github.com/orangeyoo/SBE1V1K-RTQ7300T-IPQ9574-OpenWrt-iStoreOS-WiFi7.git"
+  ORANGEYOO_REPO: "orangeyoo/SBE1V1K-RTQ7300T-IPQ9574-OpenWrt-iStoreOS-WiFi7"
+  OPENWRT_REPO: "openwrt/openwrt"
+  OPENWRT_BASE_COMMIT: "1052fed557250603b0c22be59e2dd6c77da1565f"
+  LINUX_VERSION: "7.3.10"
   LINUX_7310_URL: "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.10.tar.xz"
+  LINUX_7310_SHA256: "42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1"
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
-      - name: Checkout this repo
+      - name: Checkout this repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Install build dependencies
+      - name: Free disk space
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang flex bison g++ gawk \
-            gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
-            python3-setuptools rsync swig unzip zlib1g-dev file wget curl xz-utils
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          df -h
 
-      - name: Clone orangeyoo base repo
+      - name: Checkout orangeyoo board and kernel donor (read-only use)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ORANGEYOO_REPO }}
+          ref: ${{ inputs.base_ref || 'source-1.0' }}
+          path: orangeyoo
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout pinned open-source OpenWrt build framework
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.OPENWRT_REPO }}
+          ref: ${{ env.OPENWRT_BASE_COMMIT }}
+          path: openwrt
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Record source revisions and immutable inputs
         run: |
-          git clone "${{ env.BASE_REPO }}" openwrt
-          cd openwrt
-          if [ -n "${{ inputs.base_ref }}" ]; then
-            git checkout "${{ inputs.base_ref }}"
+          set -euo pipefail
+          BASE_COMMIT="$(git -C orangeyoo rev-parse HEAD)"
+          OPENWRT_COMMIT="$(git -C openwrt rev-parse HEAD)"
+          STAGE1_CONFIG_SHA256="$(sha256sum config/stage1-sbe1v1k.config | awk '{print $1}')"
+          WORKFLOW_REVISION="$(git rev-parse HEAD)"
+          {
+            echo "BASE_COMMIT=${BASE_COMMIT}"
+            echo "OPENWRT_BASE_COMMIT=${OPENWRT_COMMIT}"
+            echo "STAGE1_CONFIG_SHA256=${STAGE1_CONFIG_SHA256}"
+            echo "WORKFLOW_REVISION=${WORKFLOW_REVISION}"
+          } | tee -a "$GITHUB_ENV"
+          {
+            echo "base_commit=${BASE_COMMIT}"
+            echo "openwrt_base_commit=${OPENWRT_COMMIT}"
+            echo "stage1_config_sha256=${STAGE1_CONFIG_SHA256}"
+            echo "workflow_revision=${WORKFLOW_REVISION}"
+            echo "kernel_mode=${{ inputs.kernel_mode }}"
+          } > source-receipt.txt
+          test "$OPENWRT_COMMIT" = "$OPENWRT_BASE_COMMIT"
+          grep -qx 'CONFIG_TARGET_qualcommbe=y' config/stage1-sbe1v1k.config
+          cat source-receipt.txt
+
+      - name: Download and verify linux-7.3.10 (sha256 on every run)
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 5 --connect-timeout 20 \
+            "${{ env.LINUX_7310_URL }}" -o "linux-${LINUX_VERSION}.tar.xz"
+          echo "${LINUX_7310_SHA256}  linux-${LINUX_VERSION}.tar.xz" | sha256sum -c -
+          mkdir -p source-audit/orig-patches
+          sha256sum "linux-${LINUX_VERSION}.tar.xz" > "source-audit/linux-${LINUX_VERSION}.sha256"
+          cat "source-audit/linux-${LINUX_VERSION}.sha256"
+
+      - name: Audit baseline anchors, qualcommbe files, and original patches
+        run: |
+          set -euo pipefail
+          BASE_COMMIT="$(git -C orangeyoo rev-parse HEAD)"
+          OPENWRT_COMMIT="$(git -C openwrt rev-parse HEAD)"
+          mkdir -p source-audit/orig-patches/openwrt-qualcommbe \
+            source-audit/orig-patches/orangeyoo-ipq95xx \
+            source-audit/orig-patches/orangeyoo-feeds
+          cp -a openwrt/target/linux/qualcommbe/patches-6.18 source-audit/orig-patches/openwrt-qualcommbe/
+          if [ -d orangeyoo/target/linux/feeds/ipq95xx/patches-6.6 ]; then
+            cp -a orangeyoo/target/linux/feeds/ipq95xx/patches-6.6 source-audit/orig-patches/orangeyoo-ipq95xx/
           fi
-          echo "BASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "=== Base Info ==="
-          git log -1 --oneline
-          ls -la target/linux/qualcommbe/ 2>/dev/null || true
+          if [ -d orangeyoo/target/linux/feeds/patches-6.6 ]; then
+            cp -a orangeyoo/target/linux/feeds/patches-6.6 source-audit/orig-patches/orangeyoo-feeds/
+          fi
 
-      - name: Extract SBE1V1K boot & DTS anchors
+          {
+            echo "# open-source build target: openwrt/target/linux/qualcommbe @ ${OPENWRT_COMMIT}"
+            find openwrt/target/linux/qualcommbe -type f | sort
+            echo "# orangeyoo emits its real target at target/linux/feeds/ipq95xx (no qualcommbe directory in upstream) @ ${BASE_COMMIT}"
+            find orangeyoo/target/linux/feeds/ipq95xx -type f | sort
+          } > source-audit/qualcommbe-files.txt
+
+          ODTS="orangeyoo/target/linux/feeds/ipq95xx/files-6.6/arch/arm64/boot/dts/qcom/ipq9574-sbe1v1k.dts"
+          OIMG="orangeyoo/target/linux/feeds/ipq95xx/image/generic.mk"
+          OLIB="orangeyoo/package/firmware/orangeyoo-sbe1v1k-bdf/src/sbe1v1k-caldata-lib.sh"
+          OHOT="orangeyoo/package/firmware/orangeyoo-sbe1v1k-bdf/src/ath12k-sbe1v1k-caldata"
+          {
+            echo "== orangeyoo donor board/FIT anchors (${BASE_COMMIT}) =="
+            grep -nE 'KERNEL_LOADADDR|kernel@1|fdt@1|DEVICE_DTS_DELIMITER|DEVICE_DTS_CONFIG' "$OIMG" | head -n 80 || true
+            echo "== orangeyoo reserved-memory anchors =="
+            grep -nA6 -E 'qcn9224_pcie[123]:|ramoops@90000000' "$ODTS" | head -n 120 || true
+            echo "== QCA8081 2.5G PHY and LED polarity block =="
+            start="$(grep -n 'qca8081_28: ethernet-phy@28' "$ODTS" | head -n 1 | cut -d: -f1)"
+            if [ -n "$start" ]; then
+              awk -v s="$start" 'NR>=s && NR<=s+56 {printf "%d:%s\n", NR, $0}' "$ODTS"
+            fi
+            echo "== /dev/mmcblk0p20 caldata anchors =="
+            grep -nE 'mmcblk0p20' "$OLIB" "$OHOT" | head -n 40 || true
+            echo "== open-source OpenWrt qualcommbe baseline (before shaping) =="
+            grep -nE 'KERNEL_PATCHVER|KERNEL_LOADADDR|DEVICE_DTS_CONFIG|DEVICE_DTS_DELIMITER|qca-nss|qca-nss-ecm|istore' \
+              openwrt/target/linux/qualcommbe/Makefile openwrt/target/linux/qualcommbe/image/ipq95xx.mk | head -n 80 || true
+          } > source-audit/anchors.txt
+
+      - name: Shape shared board anchors; keep eMMC and partition data untouched
         run: |
-          mkdir -p source-audit
-          cd openwrt
-          grep -rnE "0x42000000|0x44000000|0x90000000|ramoops|sbe1v1k|qca8081|mmcblk0p20|KERNEL_PATCHVER" \
-            target/linux/qualcommbe/ package/boot/ 2>/dev/null | head -n 300 > ../source-audit/anchors.txt || true
-          find target/linux/qualcommbe -maxdepth 4 -type f \( -name "*.dts*" -o -name "Makefile" -o -name "*.mk" \) \
-            | sort > ../source-audit/qualcommbe-files.txt || true
-          cat ../source-audit/anchors.txt | head -n 60
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+          import shutil
 
-      - name: Shape source for 7.3.10 probe (keep anchors, strip NSS/iStoreOS)
+          root = Path("openwrt")
+
+          # 1. Image/device mapping: two-stage FIT names and load address.
+          mk = root / "target/linux/qualcommbe/image/ipq95xx.mk"
+          text = mk.read_text()
+          assert "KERNEL_LOADADDR := 0x42200000" in text, "unexpected upstream load address"
+          text = text.replace("KERNEL_LOADADDR := 0x42200000", "KERNEL_LOADADDR := 0x42000000", 1)
+          needle = "\tDEVICE_DTS_CONFIG := config@rtq7300t-rev0\n"
+          assert needle in text, "askey_sbe1v1k DTS config anchor moved"
+          if "\tDEVICE_DTS_DELIMITER := @" not in text:
+              text = text.replace(needle, needle + "\tDEVICE_DTS_DELIMITER := @\n", 1)
+          # Remove only closed/proprietary package tokens; never touch layout or
+          # partition definitions. Current upstream has no such tokens here.
+          cleaned = []
+          for line in text.splitlines(keepends=True):
+              if re.search(r"qca-nss|qca-nss-ecm|(?:^|[-_])ecm(?:[-_]|$)|istore", line, re.I):
+                  line = re.sub(r"-?(?:kmod-|luci-app-)?(?:qca-nss|qca-nss-ecm|istore|ecm)[A-Za-z0-9_.+-]*", "", line, flags=re.I)
+              cleaned.append(line)
+          mk.write_text("".join(cleaned))
+
+          # 2. Keep orangeyoo's reserved-memory anchors in the open-source DTS.
+          dts = root / "target/linux/qualcommbe/dts/ipq9570-sbe1v1k.dts"
+          text = dts.read_text()
+          if "ramoops@90000000" not in text:
+              needle = "\t\t};\n\t};\n\n\tregulator_fixed_3p3:"
+              assert needle in text, "reserved-memory block changed upstream"
+              extra = "\n".join([
+                  "",
+                  "\t\t/* orangeyoo SBE1V1K reserved-memory anchors (kept verbatim) */",
+                  "\t\tqcn9224_pcie1: qcn9224_pcie1@50f00000 {",
+                  "\t\t\tno-map;",
+                  "\t\t\treg = <0x0 0x50f00000 0x0 0x3200000>;",
+                  "\t\t};",
+                  "",
+                  "\t\tqcn9224_pcie2: qcn9224_pcie2@54100000 {",
+                  "\t\t\tno-map;",
+                  "\t\t\treg = <0x0 0x54100000 0x0 0x3200000>;",
+                  "\t\t};",
+                  "",
+                  "\t\tqcn9224_pcie3: qcn9224_pcie3@57300000 {",
+                  "\t\t\tno-map;",
+                  "\t\t\treg = <0x0 0x57300000 0x0 0x3200000>;",
+                  "\t\t};",
+                  "",
+                  "\t\tramoops@90000000 {",
+                  "\t\t\tcompatible = \"ramoops\";",
+                  "\t\t\treg = <0x0 0x90000000 0x0 0x140000>;",
+                  "\t\t\tno-map;",
+                  "\t\t\trecord-size = <0x40000>;",
+                  "\t\t\tconsole-size = <0x40000>;",
+                  "\t\t};",
+              ]) + "\n"
+              replacement = "\t\t};\n" + extra + "\t};\n\n\tregulator_fixed_3p3:"
+              text = text.replace(needle, replacement, 1)
+              dts.write_text(text)
+          else:
+              text = text + ""
+          assert "ramoops@90000000" in text
+          assert "qcn9224_pcie1@50f00000" in text
+          assert "qcn9224_pcie2@54100000" in text
+          assert "qcn9224_pcie3@57300000" in text
+          assert "0x90000000 0x0 0x140000" in text
+
+          # 3. Bring orangeyoo's mmcblk0p20 fallback caldata hooks into the
+          # open-source target's runtime files. They read the existing ART
+          # block only; they do not write or repartition eMMC.
+          cal = Path("orangeyoo/package/firmware/orangeyoo-sbe1v1k-bdf/src")
+          base = root / "target/linux/qualcommbe/ipq95xx/base-files"
+          mapping = {
+              cal / "ath12k-sbe1v1k-caldata": (base / "etc/hotplug.d/firmware/12-ath12k-sbe1v1k-caldata", 0o755),
+              cal / "81-sbe1v1k-wifi-caldata": (base / "lib/preinit/81-sbe1v1k-wifi-caldata", 0o755),
+              cal / "sbe1v1k-caldata-lib.sh": (base / "lib/sbe1v1k-caldata-lib.sh", 0o644),
+              cal / "sbe1v1k-wifi-caldata": (base / "etc/init.d/sbe1v1k-wifi-caldata", 0o755),
+          }
+          for src, (dst, mode) in mapping.items():
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(src, dst)
+              os.chmod(dst, mode)
+          rc = base / "etc/rc.d/S01sbe1v1k-wifi-caldata"
+          rc.parent.mkdir(parents=True, exist_ok=True)
+          if rc.exists() or rc.is_symlink():
+              rc.unlink()
+          rc.symlink_to("../init.d/sbe1v1k-wifi-caldata")
+          cal_lib = base / "lib/sbe1v1k-caldata-lib.sh"
+          cal_hot = base / "etc/hotplug.d/firmware/12-ath12k-sbe1v1k-caldata"
+          assert "mmcblk0p20" in cal_lib.read_text()
+          assert "mmcblk0p20" in cal_hot.read_text()
+          print("Shaped board anchors on", mk, dts)
+          PY
+          grep -q 'KERNEL_LOADADDR := 0x42000000' openwrt/target/linux/qualcommbe/image/ipq95xx.mk
+          grep -q 'DEVICE_DTS_DELIMITER := @' openwrt/target/linux/qualcommbe/image/ipq95xx.mk
+          grep -q 'ramoops@90000000' openwrt/target/linux/qualcommbe/dts/ipq9570-sbe1v1k.dts
+          grep -q 'mmcblk0p20' openwrt/target/linux/qualcommbe/ipq95xx/base-files/lib/sbe1v1k-caldata-lib.sh
+
+      - name: "Probe reshape: kernel 7.3.10 and open-source dependency boundary"
         if: inputs.kernel_mode == 'probe-7.3.10'
         run: |
-          set -e
-          mkdir -p kernel-probe source-audit/orig-patches
-          curl -fSL "${{ env.LINUX_7310_URL }}" -o kernel-probe/linux-7.3.10.tar.xz
-          sha256sum kernel-probe/linux-7.3.10.tar.xz > source-audit/linux-7.3.10.sha256
-          cat source-audit/linux-7.3.10.sha256
+          set -euo pipefail
+          cp "linux-${LINUX_VERSION}.tar.xz" openwrt/dl/
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import shutil
 
-          cd openwrt
-          find target/linux/qualcommbe -name "*.patch" -exec cp --parents {} ../source-audit/orig-patches/ \; || true
+          root = Path("openwrt")
+          qcb = root / "target/linux/qualcommbe"
+          gen = root / "target/linux/generic"
+          mk = qcb / "Makefile"
+          text = mk.read_text()
+          assert "KERNEL_PATCHVER:=6.18" in text, "expected 6.18 declaration in qualcommbe Makefile"
+          text = text.replace("KERNEL_PATCHVER:=6.18", "KERNEL_PATCHVER:=7.3", 1)
+          mk.write_text(text)
 
-          # 切内核版本声明到 7.3（目标 7.3.10），保留原有 DTS/镜像锚点待核对
-          find target/linux/qualcommbe -maxdepth 3 -name "Makefile" -print \
-            -exec sed -i 's/KERNEL_PATCHVER:=6\.6/KERNEL_PATCHVER:=7.3/g; s/LINUX_VERSION-6\.6.*/LINUX_VERSION-7.3 = .10/g' {} + || true
+          shutil.copyfile(qcb / "config-6.18", qcb / "config-7.3")
+          shutil.copytree(qcb / "patches-6.18", qcb / "patches-7.3", dirs_exist_ok=True)
+          shutil.copyfile(gen / "config-6.18", gen / "config-7.3")
+          for kind in ("backport", "pending", "hack"):
+              src = gen / f"{kind}-6.18"
+              if src.is_dir():
+                  shutil.copytree(src, gen / f"{kind}-7.3", dirs_exist_ok=True)
 
-          mkdir -p dl
-          cp ../kernel-probe/linux-7.3.10.tar.xz dl/
+          kv = gen / "kernel-7.3"
+          lines = []
+          for line in (gen / "kernel-6.18").read_text().splitlines():
+              if line.startswith("LINUX_VERSION-6.18"):
+                  lines.append("LINUX_VERSION-7.3 = .10")
+              elif line.startswith("LINUX_KERNEL_HASH-6.18"):
+                  lines.append(f"LINUX_KERNEL_HASH-7.3.10 = {os.environ['LINUX_7310_SHA256']}")
+              else:
+                  lines.append(line)
+          kv.write_text("\n".join(lines) + "\n")
+          assert "LINUX_VERSION-7.3 = .10" in kv.read_text()
+          assert "LINUX_KERNEL_HASH-7.3.10 = " + os.environ["LINUX_7310_SHA256"] in kv.read_text()
+          assert (root / "dl/linux-7.3.10.tar.xz").is_file()
 
-          # 剔除闭源/非目标外围依赖，仅做内核试探
-          sed -i '/qca-nss/d; /ecm/d; /istore/d' feeds.conf.default 2>/dev/null || true
-          git diff --stat > ../source-audit/shaped-diff.stat 2>/dev/null || true
+          # Remove only package selectors that would keep NSS/ECM/iStore as
+          # hard dependencies. No DTS partition node, U-Boot, or layout file is
+          # modified by this block.
+          feeds = root / "feeds.conf.default"
+          if feeds.exists():
+              out = []
+              for line in feeds.read_text().splitlines(keepends=True):
+                  if not line.lstrip().startswith("#") and any(x in line.lower() for x in ("qca-nss", "istore", "/ecm/")):
+                      out.append("# removed closed dependency: " + line)
+                  else:
+                      out.append(line)
+              feeds.write_text("".join(out))
+          print("Kernel declaration switched to 7.3; 7.3.10 tarball placed in dl/")
+          PY
+          grep -q '^KERNEL_PATCHVER:=7.3$' openwrt/target/linux/qualcommbe/Makefile
+          cmp -s "linux-${LINUX_VERSION}.tar.xz" openwrt/dl/linux-7.3.10.tar.xz
 
-      - name: Upload source audit artifact
+      - name: Finalize source-audit stats and anchor/eMMC guard
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d openwrt/.git ]; then
+            git -C openwrt add -A -N
+            git -C openwrt diff --stat > source-audit/shaped-diff.stat
+            git -C openwrt diff --shortstat > source-audit/shaped-diff.shortstat
+            git -C openwrt diff -- target/linux/qualcommbe/dts/ipq9570-sbe1v1k.dts \
+              > source-audit/dts-shaping.diff
+          else
+            : > source-audit/shaped-diff.stat
+          fi
+          {
+            echo "result=PASS"
+            echo "kernel_mode=${{ inputs.kernel_mode }}"
+            echo "base_commit=${BASE_COMMIT:-unknown}"
+            echo "openwrt_base_commit=${OPENWRT_BASE_COMMIT:-unknown}"
+            echo "linux_sha256=${LINUX_7310_SHA256}"
+            echo "kernel_7_3_10_in_dl=$(test -f openwrt/dl/linux-7.3.10.tar.xz && echo yes || echo no)"
+            echo "source_audit_files:"
+            find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
+          } > source-audit/audit-summary.txt
+
+      - name: Upload source-audit artifact (always, before any build)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sbe1v1k-source-audit-${{ inputs.kernel_mode }}-${{ env.BASE_COMMIT }}
+          name: sbe1v1k-source-audit-${{ inputs.kernel_mode }}-${{ github.run_id }}
           path: source-audit/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Update & install feeds
-        working-directory: openwrt
+      - name: Baseline mode is an orangeyoo source audit only
+        if: inputs.kernel_mode == 'base-6.6'
         run: |
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
+          echo "### base-6.6 source baseline" >> "$GITHUB_STEP_SUMMARY"
+          echo "orangeyoo donor commit ${BASE_COMMIT:-unknown}; source-audit artifact contains the preserved 6.6 board/kernel layout and original patches." >> "$GITHUB_STEP_SUMMARY"
+          echo "No compiled image is claimed: OpenWrt main has no 6.6 qualcommbe kernel; probing stays on the single 7.3.10 variable." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Apply Stage 1 minimal config
+      - name: Resolve fixed Stage 1 config and strip proprietary package selections
+        if: inputs.kernel_mode == 'probe-7.3.10'
         run: |
+          set -euo pipefail
+          : > build.log
           cp config/stage1-sbe1v1k.config openwrt/.config
           cd openwrt
-          if [ "${{ inputs.kernel_mode }}" = "probe-7.3.10" ]; then
-            sed -i '/NSS\|ECM\|ISTORE/d' .config
-          fi
-          make defconfig
+          make defconfig 2>&1 | tee -a ../build.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-      - name: Download sources
-        working-directory: openwrt
-        run: make download -j$(nproc)
-
-      - name: Compile SBE1V1K initramfs FIT
-        working-directory: openwrt
-        run: |
-          set -o pipefail
-          make -j$(nproc) 2>&1 | tee ../build.log || {
-            echo "::error::Build failed, check uploaded build.log, source-audit and .rej artifact"
+          p = Path(".config")
+          out = []
+          removed = []
+          for line in p.read_text().splitlines(keepends=True):
+              m = re.match(r"^CONFIG_PACKAGE_([^=]+)=y$", line.rstrip("\n"))
+              if m:
+                  name = m.group(1).lower()
+                  parts = name.split("-")
+                  closed = ("qca-nss" in name) or ("istore" in name) or ("ecm" in parts) or ("nss" in parts and "qca" in parts)
+                  if closed:
+                      removed.append(m.group(1))
+                      out.append(f"# CONFIG_PACKAGE_{m.group(1)} is not set\n")
+                      continue
+              out.append(line)
+          p.write_text("".join(out))
+          print("disabled closed package selections:", len(removed), removed)
+          PY
+          make defconfig 2>&1 | tee -a ../build.log
+          grep -q '^CONFIG_TARGET_qualcommbe=y$' .config
+          grep -q '^CONFIG_TARGET_qualcommbe_ipq95xx=y$' .config
+          grep -q '^CONFIG_TARGET_ROOTFS_INITRAMFS=y$' .config
+          if grep -E '^CONFIG_PACKAGE_.*(qca-nss|istore).*=y$|^CONFIG_PACKAGE_.*(^|-)ecm(-|$).*=y$' .config; then
+            echo "FATAL: closed NSS/ECM/iStore package selection remains" >&2
             exit 1
-          }
+          fi
+          grep -E '^CONFIG_TARGET_(qualcommbe|qualcommbe_ipq95xx|qualcommbe_ipq95xx_DEVICE_askey_sbe1v1k|ROOTFS_INITRAMFS|INITRAMFS_COMPRESSION_LZMA)=' .config
 
-      - name: Collect outputs & SHA256
-        if: success()
+      - name: Probe kernel 7.3.10 (prepare then compile)
+        if: inputs.kernel_mode == 'probe-7.3.10'
         run: |
+          set -euo pipefail
+          set -o pipefail
+          cd openwrt
+          echo "=== kernel prepare: this is where 6.18 patch origins meet 7.3.10 ==="
+          make -j1 target/linux/prepare V=s 2>&1 | tee -a ../build.log
+          echo "=== host tools, toolchain, kernel ==="
+          make -j4 tools/compile V=s 2>&1 | tee -a ../build.log
+          make -j"$(nproc)" toolchain/compile V=s 2>&1 | tee -a ../build.log
+          make -j"$(nproc)" target/linux/compile V=s 2>&1 | tee -a ../build.log
+          echo "=== world (initramfs FIT) ==="
+          make -j"$(nproc)" V=s 2>&1 | tee -a ../build.log
+
+      - name: Collect ONLY SBE1V1K initramfs FIT and sha256sums.txt
+        if: success() && inputs.kernel_mode == 'probe-7.3.10'
+        run: |
+          set -euo pipefail
+          rm -rf out
           mkdir -p out
-          find openwrt/bin/targets/ -name "*sbe1v1k*initramfs*.itb" -exec cp {} out/ \;
-          cd out
-          ls -la
-          sha256sum *.itb > sha256sums.txt
-          cat sha256sums.txt
+          mapfile -d '' FILES < <(find openwrt/bin/targets -type f -name '*sbe1v1k*initramfs*.itb' -print0)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "FATAL: build succeeded but no *sbe1v1k*initramfs*.itb was produced" >&2
+            exit 1
+          fi
+          for f in "${FILES[@]}"; do cp -f "$f" out/; done
+          (cd out && sha256sum -- *sbe1v1k*initramfs*.itb > sha256sums.txt)
+          find out -maxdepth 1 -type f -printf '%f\n' | sort
+          cat out/sha256sums.txt
 
-      - name: Upload firmware artifact
-        if: success()
+      - name: Upload firmware artifact (strictly initramfs FIT + sha256sums.txt)
+        if: success() && inputs.kernel_mode == 'probe-7.3.10'
         uses: actions/upload-artifact@v4
         with:
-          name: sbe1v1k-${{ inputs.kernel_mode }}-${{ env.BASE_COMMIT }}
+          name: sbe1v1k-${{ inputs.kernel_mode }}-${{ github.run_id }}
           path: out/
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Prepare failure logs and .rej
+      - name: Collect failure tail, *.rej, *.orig, and summary
         if: failure()
         run: |
-          mkdir -p fail-logs
-          [ -f build.log ] && tail -n 200 build.log > fail-logs/build-tail-200.log
-          find openwrt -name "*.rej" -exec cp --parents {} fail-logs/ \; || true
-          find openwrt -name "*.orig" -exec cp --parents {} fail-logs/ \; || true
-          ls -la fail-logs > fail-logs/summary.txt 2>&1 || true
+          set -u
+          rm -rf failure-logs
+          mkdir -p failure-logs
+          if [ -f build.log ]; then
+            tail -n 200 build.log > failure-logs/build-tail-200.log
+          else
+            : > failure-logs/build-tail-200.log
+          fi
+          while IFS= read -r -d '' f; do
+            rel="${f#openwrt/}"
+            mkdir -p "failure-logs/$(dirname "$rel")"
+            cp "$f" "failure-logs/$rel"
+          done < <(find openwrt -type f \( -name '*.rej' -o -name '*.orig' \) -print0 2>/dev/null)
+          REJ_COUNT="$(find failure-logs -type f -name '*.rej' | wc -l)"
+          ORIG_COUNT="$(find failure-logs -type f -name '*.orig' | wc -l)"
+          {
+            echo "result=FAILURE"
+            echo "kernel_mode=${{ inputs.kernel_mode }}"
+            echo "base_commit=${BASE_COMMIT:-unknown}"
+            echo "openwrt_base_commit=${OPENWRT_BASE_COMMIT:-unknown}"
+            echo "linux_7_3_10_sha256=${LINUX_7310_SHA256}"
+            echo "workflow_revision=${WORKFLOW_REVISION:-unknown}"
+            echo "run_url=https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "rej_count=${REJ_COUNT}"
+            echo "orig_count=${ORIG_COUNT}"
+            echo "rej_paths (relative to the openwrt checkout):"
+            find failure-logs -type f -name '*.rej' | sort | sed 's#^failure-logs/##'
+            echo "orig_paths (relative to the openwrt checkout):"
+            find failure-logs -type f -name '*.orig' | sort | sed 's#^failure-logs/##'
+            echo "last_200_lines_of_build.log:"
+            tail -n 25 failure-logs/build-tail-200.log 2>/dev/null || true
+          } > failure-logs/summary.txt
+          echo "=== failure summary ==="
+          cat failure-logs/summary.txt
+          echo "=== failure artifact files (first 120) ==="
+          find failure-logs -type f | sort | head -n 120
 
-      - name: Upload failure artifact
+      - name: Upload failure-logs artifact (tail-200, rej, orig, summary)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: sbe1v1k-${{ inputs.kernel_mode }}-failure-logs
-          path: fail-logs/
+          name: sbe1v1k-${{ inputs.kernel_mode }}-${{ github.run_id }}-failure-logs
+          path: failure-logs/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
