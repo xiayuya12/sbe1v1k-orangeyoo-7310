@@ -29,13 +29,13 @@
 
 ## 工件约定
 
-- 每次运行都上传 `sbe1v1k-source-audit-<kernel_mode>-<run_id>`：`anchors.txt`、`qualcommbe-files.txt`、`linux-7.3.10.sha256`、`orig-patches/`（官方原始 6.18 target patches 与 orangeyoo 6.6 patches 原样快照）、`shaped-diff.stat`，另有 `dts-shaping.diff`、`audit-summary.txt`，probe 还记录从 `probe-010-handling.txt` 到 `probe-502-handling.txt` 的 18 份逐补丁处理记录，以及 `438-foresee-adapted.patch`。
+- 每次运行都上传 `sbe1v1k-source-audit-<kernel_mode>-<run_id>`：`anchors.txt`、`qualcommbe-files.txt`、`linux-7.3.10.sha256`、`orig-patches/`（官方原始 6.18 target patches 与 orangeyoo 6.6 patches 原样快照）、`shaped-diff.stat`，另有 `dts-shaping.diff`、`audit-summary.txt`，probe 还记录从 `probe-010-handling.txt` 到 `probe-613-07-handling.txt` 的 19 份逐补丁处理记录，以及 `438-foresee-adapted.patch`。
 - 编译失败：`sbe1v1k-<kernel_mode>-<run_id>-failure-logs`，包含 `build-tail-200.log`、保留原相对路径的 `*.rej` / `*.orig`、以及列明路径和计数的 `summary.txt`。
 - 若以后 probe 成功：只上传 `*sbe1v1k*initramfs*.itb` 与 `sha256sums.txt`，不附带 sysupgrade/factory/chainloader 包。当前最新运行在 `target/linux/prepare` 应用 6.18 来源的 generic 7.3 backport 时失败，没有固件产物。
 
 ## 最新 probe 回执
 
-- Run：<https://github.com/xiayuya12/sbe1v1k-orangeyoo-7310/actions/runs/51413046392>（workflow revision `a3dc8f2ad6037d6c8894b48e0605c3a774500190`，结果 failure 于 `target/linux/prepare`；接续 run `51411648082`）。
+- Run：<https://github.com/xiayuya12/sbe1v1k-orangeyoo-7310/actions/runs/51414317062>（workflow revision `bb7e2c5fc3ae23bbf58d52feda0595218f667640`，结果 failure 于 `target/linux/prepare`；接续 run `51413046392`）。
 - orangeyoo donor / `BASE_COMMIT`：`30c41ed5ae36984591962d49a5b879396672a3d3`。
 - Linux 7.3.10：`42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1  linux-7.3.10.tar.xz`（kernel.org manifest 与下载后 `sha256sum -c` 均通过）。
 - 010 单变量处理：Linux v7.3.10（`gregkh/linux` tag `v7.3.10`，commit `ea5adf2e9e933a41805de530979d773340ee0cc0`）的 `u-boot,env.yaml` 已有 `env-size` schema/example，`u-boot-env.c` 已用 `device_property_read_u32(dev, "env-size", &env_size)`。因此仅将 `010-v6.19-nvmem-layouts-u-boot-env-add-optional-env-size-property.patch` 从 `generic/backport-7.3` 的复制中排除；原 6.18 文件和其余补丁未改。
@@ -57,8 +57,9 @@
 - 本轮 prepare 日志再次显示 adapted `438-foresee` clean apply（source-audit 中 `438-foresee-adapted.patch` 的 SHA256 仍为 `3d4060c11832934e6e03c80adbec6796d457d2ec5e74702129862c864c50d4bc`），并越过 502、继续通过后续多个补丁（含 `503-02`、`601` 等），最终止于下一冲突 `613-07`（见下）。
 - 440 单变量处理：Linux v7.3.10 的 `drivers/mtd/maps/physmap-core.c` 第 269–271 行已把 `of_default_part_probes[]` 排为 `"cmdlinepart", "ofpart", "ofoldpart", "RedBoot", NULL`，`of_get_part_probes()` 在无 `linux,part-probe` 属性时返回此默认（273–293 行），`of_flash_probe()` 在 342 行赋给 `info->part_types`。上游已是补丁完整 post-image，`semantic_gap=none`；仅将 `440-v7.0-mtd-physmap-core-Prioritize-ofparts-for-OF-probe.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件与其他补丁未改。依据记录在 source-audit 的 `probe-440-handling.txt`，此前 16 份 handling 记录与 `audit-summary.txt` 均在。
 - 502 单变量处理：Linux v7.3.10 的 `fs/smb/server/smb2pdu.c` 第 12663–12693 行已有 `smb2_get_sign_rsp_iov()`，扫描 `iov[1..iov_idx]` 定位 `iov_base == hdr`，设置 `*n_vec = iov_idx - i + 1` 并返回起始 iov；`smb2_set_sign_rsp()` 第 12711 行与 `smb3_set_sign_rsp()` 第 12816 行都已调用该 helper，旧 `SMB2_READ` 特判和 `n_vec=1` 已移除。上游已是补丁完整 post-image，`semantic_gap=none`；仅将 `502-v7.3-smb-server-fix-signing-multi-iov-response.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件与其他补丁未改。依据记录在 source-audit 的 `probe-502-handling.txt`，此前 17 份 handling 记录与 `audit-summary.txt` 均在。
-- 新 `shaped-diff.stat`：`690 files changed, 144905 insertions(+), 2 deletions(-)`，即在上一轮 691 文件基础上再减去这份 111 行的 502 补丁；stat 中已无 502，下一份 `613-07-v6.19-net-dsa-b53-allow-VID-0-for-BCM5325-65.patch` 仍在。
-- 新 `rej_count=1`、`orig_count=5`：下一处冲突位于 `build_dir/target-aarch64_cortex-a53_musl/linux-qualcommbe_ipq95xx/linux-7.3.10/drivers/net/dsa/b53/b53_common.c.rej`（SHA256 `df3e8a658a09811d4f3a77420288f629b34e1a85d65b95d7fc6acfa073d6a5aa`），由 `613-07-v6.19-net-dsa-b53-allow-VID-0-for-BCM5325-65.patch` 的 `Hunk #1 FAILED at 905`、`Hunk #2 FAILED at 1749` 产生（`2 out of 2 hunks FAILED`）；本轮未处理这一新冲突。
+- 613-07 单变量处理：Linux v7.3.10 的 `drivers/net/dsa/b53/b53_common.c` 第 926–929 行 `b53_default_pvid()` 直接 `return 0;`（所有芯片，包括 BCM5325/5365）；`b53_vlan_prepare()`（1765–1784 行）已无 `(is5325(dev) || is5365(dev)) && vlan->vid == 0` 的 `-EOPNOTSUPP` 拒绝，仅保留 BCM7278 port7 约束与 `num_vlans` 检查。上游已是补丁完整 post-image，`semantic_gap=none`；仅将 `613-07-v6.19-net-dsa-b53-allow-VID-0-for-BCM5325-65.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件与其他补丁未改。依据记录在 source-audit 的 `probe-613-07-handling.txt`，此前 18 份 handling 记录与 `audit-summary.txt` 均在。
+- 新 `shaped-diff.stat`：`689 files changed, 144861 insertions(+), 2 deletions(-)`，即在上一轮 690 文件基础上再减去这份 44 行的 613-07 补丁；stat 中已无 613-07，下一份 `626-25-v6.19-net-pse-pd-pd692x0-Replace-__free-macro.patch` 仍在。
+- 新 `rej_count=1`、`orig_count=5`：下一处冲突位于 `build_dir/target-aarch64_cortex-a53_musl/linux-qualcommbe_ipq95xx/linux-7.3.10/drivers/net/pse-pd/pd692x0.c.rej`（SHA256 `a9cbd30461d19e1f339a4c805a4941b25100cb979347ee7240cb0cbfb358ec93`），由 `626-25-v6.19-net-pse-pd-pd692x0-Replace-__free-macro.patch` 的 `Hunk #1 FAILED at 1200`、`Hunk #3 FAILED at 1236` 产生（`2 out of 3 hunks FAILED`，Hunk #2 succeeded at 1187 with fuzz 2）；本轮未处理这一新冲突。
 
 ## 测试边界
 
