@@ -272,7 +272,8 @@ jobs:
           skip_010 = "010-v6.19-nvmem-layouts-u-boot-env-add-optional-env-size-property.patch"
           skip_050 = "050-v7.3-nvmem-layouts-u-boot-env-check-earlier-ethaddr.patch"
           skip_113_01 = "113-01-v7.3-watchdog-orion-Remove-redundant-dev_err.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01)
+          skip_113_02 = "113-02-v7.3-watchdog-orion_wdt-Propagate-errors-from-optional-IR.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -312,6 +313,17 @@ jobs:
               "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
               "upstream_evidence=drivers/watchdog/orion_wdt.c lines 613-636 already use single-line if (ret < 0) goto disable_clk; for both IRQ requests and contain no dev_err(\"failed to request IRQ\\n\") in either block.",
               "rejected_hunks=Hunk #1 at line 613 and Hunk #2 at line 625 try to remove already-absent dev_err blocks and braces; upstream equals the patch post-image. No lossless rebase is needed.",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-113-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_113_02}",
+              "reason=Linux v7.3.10 already contains the complete post-image logic of this patch; both rejected hunks are already applied, so skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/watchdog/orion_wdt.c lines 608-612 and 625-629 already propagate irq < 0 && irq != -ENXIO by setting ret = irq and jumping to disable_clk after both platform_get_irq_optional() calls.",
+              "rejected_hunks=Hunk #1 at line 606 and Hunk #2 at line 619 try to add the already-present error-propagation blocks; upstream equals the patch post-image. No lossless rebase is needed.",
               "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
 
@@ -374,6 +386,9 @@ jobs:
             fi
             if [ -f source-audit/probe-113-01-handling.txt ]; then
               echo "probe_113_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10)"
+            fi
+            if [ -f source-audit/probe-113-02-handling.txt ]; then
+              echo "probe_113_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
