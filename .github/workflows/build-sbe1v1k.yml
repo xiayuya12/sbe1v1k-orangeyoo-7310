@@ -278,7 +278,8 @@ jobs:
           skip_211_02 = "211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch"
           skip_434 = "434-v6.19-mtd-spinand-esmt-add-support-for-F50L1G41LC.patch"
           skip_435 = "435-v6.19-mtd-spinand-add-support-for-FudanMicro-FM25S01BI3.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435)
+          skip_436 = "436-v7.3-mtd-spinand-add-support-for-HeYangTek-HYF1GQ4UDACAE.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -296,6 +297,18 @@ jobs:
               "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
               "upstream_binding=Documentation/devicetree/bindings/nvmem/layouts/u-boot,env.yaml has env-size schema and the env-size = <0x20000> example.",
               "upstream_parser=drivers/nvmem/layouts/u-boot-env.c uses device_property_read_u32(dev, \"env-size\", &env_size).",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-436-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_436}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already includes HeYangTek HYF1GQ4UDACAE support in all four affected files, so every hunk is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/mtd/nand/spi/Makefile line 3 already includes heyangtek.o (upstream even builds the newer dosilicon.o too); core.c line 1387 registers &heyangtek_spinand_manufacturer; heyangtek.c already exists with SPINAND_MFR_HEYANGTEK 0xc9 at line 15, the HYF1GQ4UDACAE table at lines 110-121 and the manufacturer object at lines 126-131; include/linux/mtd/spinand.h line 440 declares heyangtek_spinand_manufacturer.",
+              "rejected_hunks=Makefile line 1, core.c line 1250, heyangtek.c new-file and spinand.h line 365 hunks fail because their post-image entries already exist at the shifted upstream lines above (heyangtek.c was reported which already exists). Upstream equals or is a superset of the patch post-image; no rebase or replacement patch is needed.",
               "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-435-handling.txt").write_text("\n".join([
@@ -470,6 +483,9 @@ jobs:
             fi
             if [ -f source-audit/probe-435-handling.txt ]; then
               echo "probe_435_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-436-handling.txt ]; then
+              echo "probe_436_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
