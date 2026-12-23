@@ -286,7 +286,8 @@ jobs:
           skip_438_03 = "438-03-v7.4-spi-spi-qpic-snand-Handle-Macronix-quad-read-opcode-0x6b.patch"
           skip_440 = "440-v7.0-mtd-physmap-core-Prioritize-ofparts-for-OF-probe.patch"
           skip_502 = "502-v7.3-smb-server-fix-signing-multi-iov-response.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502)
+          skip_613_07 = "613-07-v6.19-net-dsa-b53-allow-VID-0-for-BCM5325-65.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -362,6 +363,18 @@ jobs:
               "upstream_evidence=fs/smb/server/smb2pdu.c lines 12663-12693 define smb2_get_sign_rsp_iov(struct ksmbd_work *work, struct smb2_hdr *hdr, int *n_vec): it scans iov[1..work->iov_idx] for iov_base == hdr, sets *n_vec = work->iov_idx - i + 1 and returns &work->iov[i] (with WARN_ON_ONCE fallback). Lines 12700-12716 show smb2_set_sign_rsp() using it at line 12711, and lines 12786-12820 show smb3_set_sign_rsp() using it at line 12816; the old SMB2_READ special case and n_vec=1 initializers are gone.",
               "rejected_hunks=All rejected hunks (smb2_set_sign_rsp at line 9487 and smb3_set_sign_rsp at lines 9577/9599) try to replace the old SMB2_READ-only code that upstream no longer has; the helper and both callers already exist at shifted lines above. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 502 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-613-07-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_613_07}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/b53/b53_common.c already returns 0 from b53_default_pvid() for all chips including BCM5325/5365 and no longer rejects VID 0 in b53_vlan_prepare(); the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/b53/b53_common.c lines 926-929 define b53_default_pvid() as directly returning 0; b53_vlan_prepare() at lines 1765-1784 has no is5325/is5365 VID-0 rejection and only checks the BCM7278 port-7 tagging constraint and vlan->vid >= dev->num_vlans before enabling VLANs.",
+              "rejected_hunks=Both hunks (line 905 in b53_default_pvid and line 1749 in b53_vlan_prepare) target the old is5325/is5365 return-1 and -EOPNOTSUPP branches that upstream no longer has. Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
+              "scope=Only this single 613-07 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -645,6 +658,9 @@ jobs:
             fi
             if [ -f source-audit/probe-502-handling.txt ]; then
               echo "probe_502_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-613-07-handling.txt ]; then
+              echo "probe_613_07_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
