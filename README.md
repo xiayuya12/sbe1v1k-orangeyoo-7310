@@ -29,13 +29,13 @@
 
 ## 工件约定
 
-- 每次运行都上传 `sbe1v1k-source-audit-<kernel_mode>-<run_id>`：`anchors.txt`、`qualcommbe-files.txt`、`linux-7.3.10.sha256`、`orig-patches/`（官方原始 6.18 target patches 与 orangeyoo 6.6 patches 原样快照）、`shaped-diff.stat`，另有 `dts-shaping.diff`、`audit-summary.txt`，probe 还记录 `probe-010-handling.txt`、`probe-050-handling.txt`、`probe-113-01-handling.txt`、`probe-113-02-handling.txt`、`probe-200-handling.txt`、`probe-211-01-handling.txt` 与 `probe-211-02-handling.txt`。
+- 每次运行都上传 `sbe1v1k-source-audit-<kernel_mode>-<run_id>`：`anchors.txt`、`qualcommbe-files.txt`、`linux-7.3.10.sha256`、`orig-patches/`（官方原始 6.18 target patches 与 orangeyoo 6.6 patches 原样快照）、`shaped-diff.stat`，另有 `dts-shaping.diff`、`audit-summary.txt`，probe 还记录 `probe-010-handling.txt`、`probe-050-handling.txt`、`probe-113-01-handling.txt`、`probe-113-02-handling.txt`、`probe-200-handling.txt`、`probe-211-01-handling.txt`、`probe-211-02-handling.txt` 与 `probe-434-handling.txt`。
 - 编译失败：`sbe1v1k-<kernel_mode>-<run_id>-failure-logs`，包含 `build-tail-200.log`、保留原相对路径的 `*.rej` / `*.orig`、以及列明路径和计数的 `summary.txt`。
 - 若以后 probe 成功：只上传 `*sbe1v1k*initramfs*.itb` 与 `sha256sums.txt`，不附带 sysupgrade/factory/chainloader 包。当前最新运行在 `target/linux/prepare` 应用 6.18 来源的 generic 7.3 backport 时失败，没有固件产物。
 
 ## 最新 probe 回执
 
-- Run：<https://github.com/xiayuya12/sbe1v1k-orangeyoo-7310/actions/runs/51384179631>（workflow revision `b03e4db8d37b5b86fbc5b556edb4c7933eabd2ac`，结果 failure 于 `target/linux/prepare`；接续 run `51381017790`）。
+- Run：<https://github.com/xiayuya12/sbe1v1k-orangeyoo-7310/actions/runs/51386938204>（workflow revision `7e5dd25096e0abec78de9c6117f988cf52400307`，结果 failure 于 `target/linux/prepare`；接续 run `51384179631`）。
 - orangeyoo donor / `BASE_COMMIT`：`30c41ed5ae36984591962d49a5b879396672a3d3`。
 - Linux 7.3.10：`42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1  linux-7.3.10.tar.xz`（kernel.org manifest 与下载后 `sha256sum -c` 均通过）。
 - 010 单变量处理：Linux v7.3.10（`gregkh/linux` tag `v7.3.10`，commit `ea5adf2e9e933a41805de530979d773340ee0cc0`）的 `u-boot,env.yaml` 已有 `env-size` schema/example，`u-boot-env.c` 已用 `device_property_read_u32(dev, "env-size", &env_size)`。因此仅将 `010-v6.19-nvmem-layouts-u-boot-env-add-optional-env-size-property.patch` 从 `generic/backport-7.3` 的复制中排除；原 6.18 文件和其余补丁未改。
@@ -45,8 +45,9 @@
 - 200 单变量处理：Linux v7.3.10 的 `drivers/base/dd.c` 第 261 行已是 `static int driver_deferred_probe_timeout = CONFIG_DRIVER_DEFERRED_PROBE_TIMEOUT;`（旧 `#ifdef CONFIG_MODULES` 块不存在），且 `drivers/base/Kconfig` 第 76–83 行已有完全相同的 `DRIVER_DEFERRED_PROBE_TIMEOUT` Kconfig（默认 `0 if !MODULES` / `10 if MODULES`、相同 help）。两个 hunk 均为 already-applied、无语义缺口；仅将 `200-v7.1-driver-core-kconfig-deferred-probe-timeout.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件与其他补丁未改。依据与结论记录在 source-audit 的 `probe-200-handling.txt`（`semantic_gap=none`），前 4 份 handling 记录及 `audit-summary.txt` 均在。
 - 211-01 单变量处理：Linux v7.3.10 的 `include/linux/bitfield.h` 已定义 `__BF_FIELD_CHECK_MASK`（第 65 行）、`__BF_FIELD_CHECK_REG`（78）、拆分后的 `__BF_FIELD_CHECK`（83）、`__FIELD_PREP`（89）和 `__FIELD_GET`（95）；`FIELD_PREP`/`FIELD_GET` 已改为调用 `__BF_FIELD_CHECK_REG` 与新 helper（137–138、177–178 行）。四个 hunk 的 post-image 已全部存在，无语义缺口；仅将 `211-01-v6.19-bitfield-Add-less-checking-__FIELD_-GET-PREP.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件及 211-02+ 等其余补丁未改。依据记录在 source-audit 的 `probe-211-01-handling.txt`，前 5 份 handling 记录与 `audit-summary.txt` 均在。
 - 211-02 单变量处理：Linux v7.3.10 的 `include/linux/bitfield.h` 第 21 行已有非 const mask 注释，第 261–277 行已定义 `__field_prep`/`__field_get`（用 `auto __mask` 与 `__ffs64`），第 295–297、315–317 行已定义 `field_prep`/`field_get` 并在常量 mask 时转用 `__FIELD_*`、否则使用小写 helper；等价于 211-02 的语义（上游 `auto` 与补丁的 `__auto_type` 等价），`semantic_gap=none`。仅将 `211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件与其他补丁未改。依据记录在 source-audit 的 `probe-211-02-handling.txt`，前 6 份 handling 记录与 `audit-summary.txt` 均在。
-- 新 `shaped-diff.stat`：`700 files changed, 146035 insertions(+), 2 deletions(-)`，即在上一轮 701 文件基础上再减去这份 114 行的 211-02 补丁；stat 中已无 211-02，下一份 434 补丁仍在。
-- 新 `rej_count=3`、`orig_count=3`：跳过 211-02 后 prepare 到达 `434-v6.19-mtd-spinand-esmt-add-support-for-F50L1G41LC.patch` 并留下 3 个 `.rej`（详见本轮回执）；本轮未处理 434 或其他补丁。
+- 434 单变量处理：Linux v7.3.10 已包含 ESMT F50L1G41LC 支持：`drivers/mtd/nand/spi/core.c` 第 1382 行注册 `&esmt_8c_spinand_manufacturer`；`drivers/mtd/nand/spi/esmt.c` 第 15 行定义 `SPINAND_MFR_ESMT_8C 0x8c`，第 189–201 行有 `esmt_8c_spinand_table` 与 `SPINAND_INFO("F50L1G41LC", ..., 0x2C)`（并带上游额外的 OTP metadata），第 243–249 行有 `esmt_8c_spinand_manufacturer`；`include/linux/mtd/spinand.h` 第 435 行有 extern 声明。三处均已是补丁 post-image、无语义缺口；仅将 `434-v6.19-mtd-spinand-esmt-add-support-for-F50L1G41LC.patch` 从 `generic/backport-7.3` 复制中排除，原 6.18 文件与其他补丁未改。依据记录在 source-audit 的 `probe-434-handling.txt`，前 7 份 handling 记录与 `audit-summary.txt` 均在。
+- 新 `shaped-diff.stat`：`699 files changed, 145951 insertions(+), 2 deletions(-)`，即在上一轮 700 文件基础上再减去这份 84 行的 434 补丁；stat 中已无 434，下一份 435 补丁仍在。
+- 新 `rej_count=1`、`orig_count=1`：下一处冲突位于 `build_dir/target-aarch64_cortex-a53_musl/linux-qualcommbe_ipq95xx/linux-7.3.10/drivers/mtd/nand/spi/fmsh.c.rej`（SHA256 `69783bd9d099f8bbcfbb8ffc58a2c852bd6b3842a3f1709c84808b599465ec90`），由 `435-v6.19-mtd-spinand-add-support-for-FudanMicro-FM25S01BI3.patch` 的 `Hunk #1 succeeded with fuzz 2`、`Hunk #2 FAILED at 52`、`Hunk #3 FAILED at 67` 产生；本轮未处理这一新冲突。
 
 ## 测试边界
 
