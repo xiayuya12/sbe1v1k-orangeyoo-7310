@@ -29,18 +29,19 @@
 
 ## 工件约定
 
-- 每次运行都上传 `sbe1v1k-source-audit-<kernel_mode>-<run_id>`：`anchors.txt`、`qualcommbe-files.txt`、`linux-7.3.10.sha256`、`orig-patches/`（官方原始 6.18 target patches 与 orangeyoo 6.6 patches 原样快照）、`shaped-diff.stat`，另有 `dts-shaping.diff`、`audit-summary.txt`，probe 还记录 `probe-010-handling.txt`。
+- 每次运行都上传 `sbe1v1k-source-audit-<kernel_mode>-<run_id>`：`anchors.txt`、`qualcommbe-files.txt`、`linux-7.3.10.sha256`、`orig-patches/`（官方原始 6.18 target patches 与 orangeyoo 6.6 patches 原样快照）、`shaped-diff.stat`，另有 `dts-shaping.diff`、`audit-summary.txt`，probe 还记录 `probe-010-handling.txt` 与 `probe-050-handling.txt`。
 - 编译失败：`sbe1v1k-<kernel_mode>-<run_id>-failure-logs`，包含 `build-tail-200.log`、保留原相对路径的 `*.rej` / `*.orig`、以及列明路径和计数的 `summary.txt`。
 - 若以后 probe 成功：只上传 `*sbe1v1k*initramfs*.itb` 与 `sha256sums.txt`，不附带 sysupgrade/factory/chainloader 包。当前最新运行在 `target/linux/prepare` 应用 6.18 来源的 generic 7.3 backport 时失败，没有固件产物。
 
 ## 最新 probe 回执
 
-- Run：<https://github.com/xiayuya12/sbe1v1k-orangeyoo-7310/actions/runs/51366550262>（workflow revision `606eaea7f6f0421c25fbc3df8a2136d406bc6050`，结果 failure 于 `target/linux/prepare`；接续 run `51357563311`）。
+- Run：<https://github.com/xiayuya12/sbe1v1k-orangeyoo-7310/actions/runs/51369702634>（workflow revision `5f417523dac3300ffcfbc7f02fb141317e5ef9d0`，结果 failure 于 `target/linux/prepare`；接续 run `51366550262`）。
 - orangeyoo donor / `BASE_COMMIT`：`30c41ed5ae36984591962d49a5b879396672a3d3`。
 - Linux 7.3.10：`42d0e97a7573f377b98f372b69a71c4e7551c9694937917134f076d4961030a1  linux-7.3.10.tar.xz`（kernel.org manifest 与下载后 `sha256sum -c` 均通过）。
 - 010 单变量处理：Linux v7.3.10（`gregkh/linux` tag `v7.3.10`，commit `ea5adf2e9e933a41805de530979d773340ee0cc0`）的 `u-boot,env.yaml` 已有 `env-size` schema/example，`u-boot-env.c` 已用 `device_property_read_u32(dev, "env-size", &env_size)`。因此仅将 `010-v6.19-nvmem-layouts-u-boot-env-add-optional-env-size-property.patch` 从 `generic/backport-7.3` 的复制中排除；原 6.18 文件和其余补丁未改。
-- 新 `shaped-diff.stat`：`706 files changed, 146448 insertions(+), 2 deletions(-)`，即上一轮 707 文件减去这 1 份 62 行的 010 补丁；`shaped-diff.stat` 中已无 `010-...optional-env-size`。
-- 新 `rej_count=1`、`orig_count=1`：下一处冲突出现在 `build_dir/target-aarch64_cortex-a53_musl/linux-qualcommbe_ipq95xx/linux-7.3.10/drivers/nvmem/layouts/u-boot-env.c.rej`，由 `050-v7.3-nvmem-layouts-u-boot-env-check-earlier-ethaddr.patch` 的两个 hunk 均失败产生；本轮未处理这一新冲突。
+- 050 单变量处理：Linux v7.3.10 的 `drivers/nvmem/layouts/u-boot-env.c` 第 36–50 行已经没有 `if (bytes != MAC_ADDR_STR_LEN)` 提前返回，第 75 行已经是 `if (!strcmp(var, "ethaddr") && info.bytes == MAC_ADDR_STR_LEN)`；上游已是该补丁两个 hunk 的完整 post-image，因此无需变基或改写，仅将 `050-v7.3-nvmem-layouts-u-boot-env-check-earlier-ethaddr.patch` 从 `generic/backport-7.3` 的复制中排除，原 6.18 文件与其他补丁未改。依据记录在 source-audit 的 `probe-050-handling.txt`。
+- 新 `shaped-diff.stat`：`705 files changed, 146407 insertions(+), 2 deletions(-)`，即在上一轮 706 文件基础上再减去这份 41 行的 050 补丁；`shaped-diff.stat` 中已无 050。
+- 新 `rej_count=1`、`orig_count=1`：下一处冲突出现在 `build_dir/target-aarch64_cortex-a53_musl/linux-qualcommbe_ipq95xx/linux-7.3.10/drivers/watchdog/orion_wdt.c.rej`，由 `113-01-v7.3-watchdog-orion-Remove-redundant-dev_err.patch` 的两个 hunk 均失败产生（`at 613`、`at 625`）；本轮未处理这一新冲突。
 
 ## 测试边界
 
