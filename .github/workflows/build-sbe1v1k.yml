@@ -269,10 +269,25 @@ jobs:
           shutil.copyfile(qcb / "config-6.18", qcb / "config-7.3")
           shutil.copytree(qcb / "patches-6.18", qcb / "patches-7.3", dirs_exist_ok=True)
           shutil.copyfile(gen / "config-6.18", gen / "config-7.3")
+          skip_010 = "010-v6.19-nvmem-layouts-u-boot-env-add-optional-env-size-property.patch"
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
-                  shutil.copytree(src, gen / f"{kind}-7.3", dirs_exist_ok=True)
+                  ignore = shutil.ignore_patterns(skip_010) if kind == "backport" else None
+                  shutil.copytree(src, gen / f"{kind}-7.3", dirs_exist_ok=True, ignore=ignore)
+          assert (gen / "backport-6.18" / skip_010).is_file(), "010 patch missing from 6.18 source slot"
+          assert not (gen / "backport-7.3" / skip_010).exists(), "010 patch must be skipped only for 7.3"
+          (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_010}",
+              "reason=Linux v7.3.10 already contains the optional env-size property, binding, example and parser implementation.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_binding=Documentation/devicetree/bindings/nvmem/layouts/u-boot,env.yaml has env-size schema and the env-size = <0x20000> example.",
+              "upstream_parser=drivers/nvmem/layouts/u-boot-env.c uses device_property_read_u32(dev, \"env-size\", &env_size).",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
 
           kv = gen / "kernel-7.3"
           lines = []
@@ -325,6 +340,9 @@ jobs:
             echo "openwrt_base_commit=${OPENWRT_BASE_COMMIT:-unknown}"
             echo "linux_sha256=${LINUX_7310_SHA256}"
             echo "kernel_7_3_10_in_dl=$(test -f openwrt/dl/linux-7.3.10.tar.xz && echo yes || echo no)"
+            if [ -f source-audit/probe-010-handling.txt ]; then
+              echo "probe_010_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10)"
+            fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
           } > source-audit/audit-summary.txt
