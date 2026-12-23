@@ -290,7 +290,8 @@ jobs:
           skip_626_25 = "626-25-v6.19-net-pse-pd-pd692x0-Replace-__free-macro.patch"
           skip_626_26 = "626-26-v6.19-net-pse-pd-pd692x0-Separate-configuration-parsing.patch"
           skip_626_27 = "626-27-v6.19-net-pse-pd-pd692x0-Preserve-PSE-configuration.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27)
+          skip_626_28 = "626-28-v6.19-net-pse-pd-tps23881-Add-support-for-TPS23881B.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -414,6 +415,18 @@ jobs:
               "upstream_evidence=drivers/net/pse-pd/pd692x0.c line 34 defines PD692X0_USER_BYTE 42; enum member PD692X0_MSG_SET_USER_BYTE at line 86 and template entry at lines 201-206 use PD692X0_KEY_PRG with sub {0x41, PD692X0_USER_BYTE, 0x4e} and the 0x4e data payload; line 110 defines bool cfg_saved; lines 1246-1253 define pd692x0_save_user_byte(priv) to send the SET_USER_BYTE message; lines 1291-1299 in pd692x0_setup_pi_matrix() wrap pd692x0_hw_conf_init(priv) and pd692x0_save_user_byte(priv) in if (!priv->cfg_saved); pd692x0_fw_poll_complete() calls pd692x0_hw_conf_init(priv) at line 1713 (unconditionally after firmware upload as upstream later refined); pd692x0_i2c_probe() at lines 1828-1829 sets priv->cfg_saved=true when buf.data[2] == PD692X0_USER_BYTE.",
               "rejected_hunks=The three failed hunks try to add PD692X0_MSG_SET_USER_BYTE, bool cfg_saved and the cfg_saved guard that already exist at lines 86, 110 and 1291-1299 above. The other four hunks were fuzzy-matched to already-present superset code. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 626-27 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-626-28-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_626_28}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/pse-pd/tps23881.c already contains TPS23881B support (dev_id 0x24, ti,tps23881b compatible) with per-model firmware names, skipped SRAM load for the ROM-only TPS23881B, and the updated probe/ID/safe-mode handling; the patch is already applied.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/pse-pd/tps23881.c lines 1032-1053 define tps23881_info/enum tps23881_model with [TPS23881] dev_id 0x22 + parity-14/sram-14 firmware names and [TPS23881B] dev_id 0x24 with no firmware names (ROM-only, skip SRAM load); lines 1125-1135 make tps23881_flash_sram_fw(client,info) take info->fw_parity_name/info->fw_sram_name. tps23881_i2c_probe() retrieves i2c_get_match_data at line 1464 (null check 1465), compares exact ret != info->dev_id at 1495, calls flash only if info->fw_sram_name at 1500-1504, rejects FWREV 0xFF safe mode at 1510-1513 and logs ROM firmware at 1514-1515. ID table lines 1547-1548 and OF match lines 1554-1561 provide tps23881b with tps23881_info[TPS23881B]. Old macros TPS23881_REG_DEVID_MASK/TPS23881_DEVICE_ID and the single static fw names are absent.",
+              "rejected_hunks=All seven failed hunks and the one fuzzy-matched hunk target the older single-model driver; the exact post-image (info table, dev_id 0x24, conditional SRAM load, safe-mode/ROM logging, i2c/of tps23881b matching) is already present at shifted upstream lines listed above. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 626-28 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -709,6 +722,9 @@ jobs:
             fi
             if [ -f source-audit/probe-626-27-handling.txt ]; then
               echo "probe_626_27_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-626-28-handling.txt ]; then
+              echo "probe_626_28_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
