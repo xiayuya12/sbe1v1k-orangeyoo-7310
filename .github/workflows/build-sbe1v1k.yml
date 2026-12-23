@@ -275,7 +275,8 @@ jobs:
           skip_113_02 = "113-02-v7.3-watchdog-orion_wdt-Propagate-errors-from-optional-IR.patch"
           skip_200 = "200-v7.1-driver-core-kconfig-deferred-probe-timeout.patch"
           skip_211_01 = "211-01-v6.19-bitfield-Add-less-checking-__FIELD_-GET-PREP.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01)
+          skip_211_02 = "211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -353,6 +354,18 @@ jobs:
               "rejected_hunks=All four hunks (at lines 60, 69, 112 and 152) expect the older combined-check macros and old FIELD_* bodies; upstream already equals the patch post-image. No rebase or replacement patch is needed.",
               "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and 211-02 and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-211-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_211_02}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already includes the non-constant field_prep/field_get helper behavior and documentation; the patch is already applied, so skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=include/linux/bitfield.h already has the non-const-mask comment at line 21, __field_prep and __field_get at lines 261-277 (using auto __mask, including __ffs64 for 64-bit masks), field_prep at lines 295-297 and field_get at lines 315-317, each dispatching to __FIELD_* for a constant mask and the lowercase helper otherwise.",
+              "rejected_hunks=Hunk #1 at line 17 adds an already-present comment; Hunk #2 at line 316 describes helpers already present at lines 261-317. The only spelling difference is upstream auto versus patch __auto_type, which is semantically equivalent kernel type inference. No rebase or replacement patch is needed.",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
 
           kv = gen / "kernel-7.3"
           lines = []
@@ -422,6 +435,9 @@ jobs:
             fi
             if [ -f source-audit/probe-211-01-handling.txt ]; then
               echo "probe_211_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-211-02-handling.txt ]; then
+              echo "probe_211_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
