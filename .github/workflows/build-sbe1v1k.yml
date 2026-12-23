@@ -274,7 +274,8 @@ jobs:
           skip_113_01 = "113-01-v7.3-watchdog-orion-Remove-redundant-dev_err.patch"
           skip_113_02 = "113-02-v7.3-watchdog-orion_wdt-Propagate-errors-from-optional-IR.patch"
           skip_200 = "200-v7.1-driver-core-kconfig-deferred-probe-timeout.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200)
+          skip_211_01 = "211-01-v6.19-bitfield-Add-less-checking-__FIELD_-GET-PREP.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -339,6 +340,18 @@ jobs:
               "upstream_kconfig=drivers/base/Kconfig lines 76-83 already define config DRIVER_DEFERRED_PROBE_TIMEOUT with default 0 if !MODULES, default 10 if MODULES and the same help text.",
               "rejected_hunks=Hunk #1 (dd.c at line 258) expects the old #ifdef CONFIG_MODULES block that upstream no longer has. The Kconfig hunk in the failed run only fuzzy-applied around the already-present entry; it adds nothing upstream lacks.",
               "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged; no rebase or replacement patch is needed.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-211-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_211_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already includes every post-image macro and check-semantics change of patch 211-01; all four rejected hunks are already applied, so skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=include/linux/bitfield.h already defines __BF_FIELD_CHECK_MASK (line 65), __BF_FIELD_CHECK_REG (line 78), the split __BF_FIELD_CHECK (line 83), __FIELD_PREP (line 89) and __FIELD_GET (line 95). FIELD_PREP/FIELD_GET already call __BF_FIELD_CHECK_REG plus the new __FIELD_PREP/__FIELD_GET helpers at lines 137-138 and 177-178.",
+              "rejected_hunks=All four hunks (at lines 60, 69, 112 and 152) expect the older combined-check macros and old FIELD_* bodies; upstream already equals the patch post-image. No rebase or replacement patch is needed.",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and 211-02 and all other patch copies are unchanged.",
           ]) + "\n")
 
           kv = gen / "kernel-7.3"
@@ -406,6 +419,9 @@ jobs:
             fi
             if [ -f source-audit/probe-200-handling.txt ]; then
               echo "probe_200_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-211-01-handling.txt ]; then
+              echo "probe_211_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
