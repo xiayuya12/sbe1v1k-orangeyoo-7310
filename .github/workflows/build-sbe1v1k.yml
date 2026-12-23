@@ -293,6 +293,50 @@ jobs:
           for skipped in skip_backport:
               assert (gen / "backport-6.18" / skipped).is_file(), f"{skipped} missing from 6.18 source slot"
               assert not (gen / "backport-7.3" / skipped).exists(), f"{skipped} must be skipped only for 7.3"
+          import base64
+          import hashlib
+          # 438-foresee is a REAL semantic gap in v7.3.10, so it is NOT skipped.
+          # Only its 7.3 copy is rebased to the v7.3.10 table context; the 6.18 original stays untouched.
+          adapted_438_foresee_b64 = (
+              "LS0tIGEvZHJpdmVycy9tdGQvbmFuZC9zcGkvZm9yZXNlZS5jCisrKyBiL2RyaXZlcnMvbXRkL25hbmQvc3BpL2ZvcmVzZWUuYwpAQCAtOTQsNiArOTQsMTQg"
+              "QEAKIAlyZXR1cm4gLUVJTlZBTDsKIH0KIAorc3RhdGljIFNQSU5BTkRfT1BfVkFSSUFOVFMoZnMzNW5kMDFnX3JlYWRfY2FjaGVfdmFyaWFudHMsCisJCVNQ"
+              "SU5BTkRfUEFHRV9SRUFEX0ZST01fQ0FDSEVfMVNfNFNfNFNfT1AoMCwgMiwgTlVMTCwgMCwgMCksCisJCVNQSU5BTkRfUEFHRV9SRUFEX0ZST01fQ0FDSEVf"
+              "MVNfMVNfNFNfT1AoMCwgMSwgTlVMTCwgMCwgMCksCisJCVNQSU5BTkRfUEFHRV9SRUFEX0ZST01fQ0FDSEVfMVNfMlNfMlNfT1AoMCwgMSwgTlVMTCwgMCwg"
+              "MCksCisJCVNQSU5BTkRfUEFHRV9SRUFEX0ZST01fQ0FDSEVfMVNfMVNfMlNfT1AoMCwgMSwgTlVMTCwgMCwgMCksCisJCVNQSU5BTkRfUEFHRV9SRUFEX0ZS"
+              "T01fQ0FDSEVfRkFTVF8xU18xU18xU19PUCgwLCAxLCBOVUxMLCAwLCAwKSwKKwkJU1BJTkFORF9QQUdFX1JFQURfRlJPTV9DQUNIRV8xU18xU18xU19PUCgw"
+              "LCAxLCBOVUxMLCAwLCAwKSk7CisKIHN0YXRpYyBjb25zdCBzdHJ1Y3Qgc3BpbmFuZF9pbmZvIGZvcmVzZWVfc3BpbmFuZF90YWJsZVtdID0gewogCVNQSU5B"
+              "TkRfSU5GTygiRjM1U1FBMDAyRyIsCiAJCSAgICAgU1BJTkFORF9JRChTUElOQU5EX1JFQURJRF9NRVRIT0RfT1BDT0RFX0RVTU1ZLCAweDcyLCAweDcyKSwK"
+              "QEAgLTEyNSw2ICsxMzMsMTQgQEAKIAkJICAgICBTUElOQU5EX0hBU19RRV9CSVQsCiAJCSAgICAgU1BJTkFORF9FQ0NJTkZPKCZmMzVzcWEwMDJnX29vYmxh"
+              "eW91dCwKIAkJCQkgICAgIGYzNXNxYjAwMmdfZWNjX2dldF9zdGF0dXMpKSwKKwlTUElOQU5EX0lORk8oIkZTMzVORDAxRy1TMVkyIiwKKwkJICAgICBTUElO"
+              "QU5EX0lEKFNQSU5BTkRfUkVBRElEX01FVEhPRF9PUENPREVfRFVNTVksIDB4ZWEsIDB4MTEpLAorCQkgICAgIE5BTkRfTUVNT1JHKDEsIDIwNDgsIDY0LCA2"
+              "NCwgMTAyNCwgMjAsIDEsIDEsIDEpLAorCQkgICAgIE5BTkRfRUNDUkVRKDQsIDUxMiksCisJCSAgICAgU1BJTkFORF9JTkZPX09QX1ZBUklBTlRTKCZmczM1"
+              "bmQwMWdfcmVhZF9jYWNoZV92YXJpYW50cywKKwkJCQkJICAgICAgJndyaXRlX2NhY2hlX3ZhcmlhbnRzLAorCQkJCQkgICAgICAmdXBkYXRlX2NhY2hlX3Zh"
+              "cmlhbnRzKSwKKwkJICAgICBTUElOQU5EX0hBU19RRV9CSVQsIFNQSU5BTkRfRUNDSU5GTyhOVUxMLCBOVUxMKSksCiB9OwogCiBzdGF0aWMgY29uc3Qgc3Ry"
+              "dWN0IHNwaW5hbmRfbWFudWZhY3R1cmVyX29wcyBmb3Jlc2VlX3NwaW5hbmRfbWFudWZfb3BzID0gewo="
+          )
+          adapted_438_foresee = base64.b64decode(adapted_438_foresee_b64)
+          assert hashlib.sha256(adapted_438_foresee).hexdigest() == "3d4060c11832934e6e03c80adbec6796d457d2ec5e74702129862c864c50d4bc"
+          foresee_patch = "438-v7.5-mtd-spinand-foresee-add-support-for-FS35ND01G-S1Y2.patch"
+          assert (gen / "backport-6.18" / foresee_patch).is_file()
+          assert (gen / "backport-7.3" / foresee_patch).is_file()
+          (gen / "backport-7.3" / foresee_patch).write_bytes(adapted_438_foresee)
+          (Path("source-audit") / "438-foresee-adapted.patch").write_bytes(adapted_438_foresee)
+          (Path("source-audit") / "probe-438-foresee-handling.txt").write_text("\n".join([
+              "decision=KEEP_PATCH_AND_REBASE_7.3_COPY_ONLY",
+              f"patch={foresee_patch}",
+              "semantic_gap=present_MISSING_FS35ND01G_S1Y2_SUPPORT_IN_LINUX_V7.3.10",
+              "rej_sha256=0a609746bc50d1cb46a6b66900ca212875e140df30e4a5ae36c0c3af56f2b2f1",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_check=drivers/mtd/nand/spi/foresee.c at v7.3.10 contains only F35SQA002G/F35SQA001G/F35SQB002G in foresee_spinand_table (lines 97-128); it defines neither fs35nd01g_read_cache_variants nor FS35ND01G-S1Y2. The patch is new support, not already-applied; skipping would drop support.",
+              "original_failure=With the unmodified patch, helper Hunk #1 applied at line 94 with fuzz 1, but table Hunk #2 FAILED at 99 because v7.3.10 already has F35SQA001G and F35SQB002G after F35SQA002G and closes the table at a different context.",
+              "adaptation=Retarget only the generic/backport-7.3 copy of this one patch to v7.3.10: keep every original added line verbatim (fs35nd01g_read_cache_variants helper + FS35ND01G-S1Y2 SPINAND_INFO with ID 0xea 0x11, same memory geometry/ECC/cache variants). Insert the helper immediately before foresee_spinand_table and append the new entry before the table closing brace after F35SQB002G. No functional change, no renamed data, no other patch touched.",
+              "adapted_sha256=3d4060c11832934e6e03c80adbec6796d457d2ec5e74702129862c864c50d4bc",
+              "original_normalized_sha256=4149caa566d143dc9702b45b01546f63ec30ba8cb3e8cdac32a7c67a7ac0a7e5",
+              "validation=The adapted unified diff was applied with GNU patch 2.8.1 to normalized v7.3.10 foresee.c (exit 0); output hash matched the expected adapted source. The original 6.18 patch was not modified.",
+              "scope=Only the generic/backport-7.3 copy of 438-foresee is rebased; generic/backport-6.18 and all other patch copies are byte-for-byte untouched.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -566,6 +610,9 @@ jobs:
             fi
             if [ -f source-audit/probe-438-03-handling.txt ]; then
               echo "probe_438_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-438-foresee-handling.txt ]; then
+              echo "probe_438_foresee_handling=rebased-7.3-copy-only (semantic gap: FS35ND01G-S1Y2 support missing upstream in v7.3.10)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
