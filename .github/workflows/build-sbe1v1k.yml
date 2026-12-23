@@ -288,7 +288,8 @@ jobs:
           skip_502 = "502-v7.3-smb-server-fix-signing-multi-iov-response.patch"
           skip_613_07 = "613-07-v6.19-net-dsa-b53-allow-VID-0-for-BCM5325-65.patch"
           skip_626_25 = "626-25-v6.19-net-pse-pd-pd692x0-Replace-__free-macro.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25)
+          skip_626_26 = "626-26-v6.19-net-pse-pd-pd692x0-Separate-configuration-parsing.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -388,6 +389,18 @@ jobs:
               "upstream_evidence=drivers/net/pse-pd/pd692x0.c lines 1255-1312 define pd692x0_setup_pi_matrix(): manager is a plain pointer at line 1259 allocated with kzalloc_objs at 1262; port_matrix allocation failure and pd692x0_of_get_managers failure both goto err_free_manager (lines 1270 and 1276); success path calls kfree(manager) at 1302; err_free_manager label at 1309 calls kfree(manager) at 1310 before return ret. No __free( occurrence remains anywhere in the file and cleanup.h is not included.",
               "rejected_hunks=Hunk #1 at line 1200 tries to remove the old `manager __free(kfree) = NULL` form, which upstream no longer has (it has a plain manager pointer plus later refactoring); Hunk #3 at lines 1236/1249 tries to add explicit kfree and err_free_manager that already exist at lines 1302/1309-1310. Hunk #2 (goto err_free_manager) was already fuzzy-matched and upstream has the guarded goto at line 1276. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 626-25 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-626-26-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_626_26}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/pse-pd/pd692x0.c already contains the 626-26 refactor and later superset changes: nmanagers/port_matrix cached in struct pd692x0_priv, of_get_managers returns 0 after filling priv->nmanagers, port matrix is devm-managed and configuration application is split into pd692x0_hw_conf_init()/pd692x0_save_user_byte() with cfg_saved; the patch is already applied (and upstream is ahead).",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/pse-pd/pd692x0.c lines 92-95 define struct pd692x0_matrix before the private struct; lines 114-115 add int nmanagers and struct pd692x0_matrix *port_matrix to struct pd692x0_priv. pd692x0_of_get_managers() sets priv->nmanagers=nmanagers and returns 0 at lines 918-919. pd692x0_register_managers_regulator() loops i<priv->nmanagers at line 990. pd692x0_conf_manager_power_budget(priv,id) reads priv->manager_pw_budget[id] and returns 0 on zero at lines 1023-1030. pd692x0_req_managers_pw_budget(priv) at 1051 and pd692x0_configure_managers(priv) at 1078 both use priv->nmanagers. pd692x0_set_ports_matrix(priv,manager) uses priv->port_matrix at 1133 and passes priv->nmanagers at 1146/1155; pd692x0_write_ports_matrix(priv) uses priv->port_matrix at 1170. pd692x0_hw_conf_init(priv) at 1195 calls configure_managers then write_ports_matrix; pd692x0_of_put_managers(priv,manager) at 1215 loops priv->nmanagers. pd692x0_setup_pi_matrix() at 1255 allocates port_matrix with devm_kcalloc at 1266 and assigns priv->port_matrix at 1272, calls the new single-argument helpers, and at 1291-1296 runs pd692x0_hw_conf_init(priv)/pd692x0_save_user_byte(priv) only if !priv->cfg_saved (later patch superset). pd692x0_fw_poll_complete() calls pd692x0_hw_conf_init(priv) at line 1713.",
+              "rejected_hunks=The 15 failed hunks target the older pre-refactor function shapes and line offsets; every semantic element of 626-26 is already present in the upstream post-image above, with additional later work (cfg_saved/pd692x0_save_user_byte, kzalloc_objs). Hunk #1 was only a fuzzy duplicate placement around the already-present private fields. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 626-26 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -677,6 +690,9 @@ jobs:
             fi
             if [ -f source-audit/probe-626-25-handling.txt ]; then
               echo "probe_626_25_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-626-26-handling.txt ]; then
+              echo "probe_626_26_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
