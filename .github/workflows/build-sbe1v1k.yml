@@ -277,7 +277,8 @@ jobs:
           skip_211_01 = "211-01-v6.19-bitfield-Add-less-checking-__FIELD_-GET-PREP.patch"
           skip_211_02 = "211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch"
           skip_434 = "434-v6.19-mtd-spinand-esmt-add-support-for-F50L1G41LC.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434)
+          skip_435 = "435-v6.19-mtd-spinand-add-support-for-FudanMicro-FM25S01BI3.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -295,6 +296,18 @@ jobs:
               "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
               "upstream_binding=Documentation/devicetree/bindings/nvmem/layouts/u-boot,env.yaml has env-size schema and the env-size = <0x20000> example.",
               "upstream_parser=drivers/nvmem/layouts/u-boot-env.c uses device_property_read_u32(dev, \"env-size\", &env_size).",
+              "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-435-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_435}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already includes FudanMicro FM25S01BI3 support in drivers/mtd/nand/spi/fmsh.c, so the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/mtd/nand/spi/fmsh.c already defines the FM25S01BI3 ECC status bits at lines 22-27; fm25s01bi3_ecc_get_status at lines 133-157; fm25s01bi3_ooblayout_ecc/free at lines 159-186 and its ops at lines 193-196; and the SPINAND_INFO(\"FM25S01BI3\", ... 0xd4, NAND_MEMORG(1,2048,128,64,1024,20,1,1,1), SPINAND_HAS_QE_BIT ...) entry at lines 228-237.",
+              "rejected_hunks=Hunk #1 at line 52 and Hunk #2 at line 67 describe already-present helper functions and table entry (the line 12 macro hunk was only fuzzy-matched around existing macros). Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
               "scope=Only this single patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-434-handling.txt").write_text("\n".join([
@@ -454,6 +467,9 @@ jobs:
             fi
             if [ -f source-audit/probe-434-handling.txt ]; then
               echo "probe_434_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-435-handling.txt ]; then
+              echo "probe_435_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
