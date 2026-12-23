@@ -284,7 +284,8 @@ jobs:
           skip_438_01 = "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch"
           skip_438_02 = "438-02-v7.4-spi-spi-qpic-snand-add-quad-mode-support.patch"
           skip_438_03 = "438-03-v7.4-spi-spi-qpic-snand-Handle-Macronix-quad-read-opcode-0x6b.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03)
+          skip_440 = "440-v7.0-mtd-physmap-core-Prioritize-ofparts-for-OF-probe.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -336,6 +337,18 @@ jobs:
               "original_normalized_sha256=4149caa566d143dc9702b45b01546f63ec30ba8cb3e8cdac32a7c67a7ac0a7e5",
               "validation=The adapted unified diff was applied with GNU patch 2.8.1 to normalized v7.3.10 foresee.c (exit 0); output hash matched the expected adapted source. The original 6.18 patch was not modified.",
               "scope=Only the generic/backport-7.3 copy of 438-foresee is rebased; generic/backport-6.18 and all other patch copies are byte-for-byte untouched.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-440-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_440}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/mtd/maps/physmap-core.c already prioritizes ofpart/ofoldpart before RedBoot in the default OF probe order; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/mtd/maps/physmap-core.c lines 269-271 define of_default_part_probes[] as \"cmdlinepart\", \"ofpart\", \"ofoldpart\", \"RedBoot\", NULL; of_get_part_probes at lines 273-293 returns this default when linux,part-probe is absent, and of_flash_probe assigns it to info->part_types at line 342.",
+              "rejected_hunks=The only hunk at line 268 tries to change RedBoot/ofpart order to the already-present exact ordering at upstream line 270. Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
+              "scope=Only this single 440 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -613,6 +626,9 @@ jobs:
             fi
             if [ -f source-audit/probe-438-foresee-handling.txt ]; then
               echo "probe_438_foresee_handling=rebased-7.3-copy-only (semantic gap: FS35ND01G-S1Y2 support missing upstream in v7.3.10)"
+            fi
+            if [ -f source-audit/probe-440-handling.txt ]; then
+              echo "probe_440_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
