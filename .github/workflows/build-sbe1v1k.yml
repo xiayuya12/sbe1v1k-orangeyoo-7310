@@ -283,7 +283,8 @@ jobs:
           skip_437_fmsh = "437-v7.3-mtd-spinand-fmsh-fix-FM25G01B-FM25G02B-Quad-IO-read-dummy-cycles.patch"
           skip_438_01 = "438-01-v7.4-spi-spi-qpic-snand-move-command-mapping-helper.patch"
           skip_438_02 = "438-02-v7.4-spi-spi-qpic-snand-add-quad-mode-support.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02)
+          skip_438_03 = "438-03-v7.4-spi-spi-qpic-snand-Handle-Macronix-quad-read-opcode-0x6b.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -350,6 +351,18 @@ jobs:
               "upstream_evidence=drivers/spi/spi-qpic-snand.c already defines SPINAND_FEATURE_ADDR/READ_CACHE/READ_QUAD/PROGRAM_LOAD_QUAD and QUAD_WIDTH at lines 49-62 and bool quad_mode at line 124; qcom_spi_cmd_mapping at lines 1026-1085 derives opcode/transfer_mode from op->data.buswidth and uses SPI_TRANSFER_MODE_x4 plus READ_QUAD/READ_CACHE/PROGRAM_LOAD_QUAD cases; qcom_spi_read_page caches the mapped cmd at lines 1093-1098; write_page handles PROGRAM_LOAD_QUAD at lines 1365-1371; send_cmdaddr maps from op at line 1382; io_op tracks CFG bit0 at lines 1502-1516; supports_op accepts data.buswidth 4 at lines 1555-1558; probe initializes quad_mode=false at line 1610.",
               "rejected_hunks=Most hunks fail because their post-image lines are already present at shifted locations and upstream has later refactors (e.g. qcom_spi_is_page_op and SPINAND_READ_MACRONIX handling). The two fuzzy-matched hunks only found neighboring existing code. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 438-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-438-03-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_438_03}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/spi/spi-qpic-snand.c already defines SPINAND_READ_MACRONIX 0x6b and handles its opcode in qcom_spi_cmd_mapping(); the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/spi/spi-qpic-snand.c line 55 defines SPINAND_READ_MACRONIX 0x6b, and qcom_spi_cmd_mapping() line 1052 already has case SPINAND_READ_MACRONIX alongside SPINAND_READ_QUAD/READ_CACHE so it follows the same transfer_mode/read-cache command path.",
+              "rejected_hunks=Both hunks fail at lines 52 and 1039 because the exact macro and case line already exist at shifted upstream lines 55 and 1052. Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
+              "scope=Only this single 438-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-436-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -550,6 +563,9 @@ jobs:
             fi
             if [ -f source-audit/probe-438-02-handling.txt ]; then
               echo "probe_438_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-438-03-handling.txt ]; then
+              echo "probe_438_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
