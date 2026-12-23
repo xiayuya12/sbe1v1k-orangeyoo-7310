@@ -250,6 +250,7 @@ jobs:
         if: inputs.kernel_mode == 'probe-7.3.10'
         run: |
           set -euo pipefail
+          mkdir -p openwrt/dl
           cp "linux-${LINUX_VERSION}.tar.xz" openwrt/dl/
           python3 - <<'PY'
           from pathlib import Path
