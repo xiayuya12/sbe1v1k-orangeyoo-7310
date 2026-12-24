@@ -312,7 +312,8 @@ jobs:
           skip_706_03 = "706-03-v7.2-netfilter-flowtable-bail-out-if-forward-path-cannot-b.patch"
           skip_710_01 = "710-01-v7.1-net-sfp-add-quirk-for-ZOERAX-SFP-2.5G-T.patch"
           skip_711 = "711-v7.2-net-phy-sfp-detect-presence-via-I2C-when-no-MOD_DEF0-GPIO.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711)
+          skip_720 = "720-v7.2-net-phy-intel-xway-add-PHY-level-statistics-via-etht.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -701,6 +702,18 @@ jobs:
               "rejected_hunks=The fourth hunk at line3221 is exactly the sfp_probe() no-GPIO branch already present upstream at lines3361-3370; it fails only because the file has grown and line numbers shifted. The earlier three hunks report success with fuzz because their definitions are likewise already in the file (upstream is the patch post-image), so no missing functionality is supplied. No semantic gap, no rebase or adapted patch is needed.",
               "scope=Only this single 711 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-720-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_720}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/intel-xway.c already contains the PHY-level ethtool statistics implementation: XWAY_MDIO_ERRCNT definitions, xway_gphy_priv.rx_errors, xway_gphy_update_stats()/xway_gphy_get_phy_stats(), and the update_stats/get_phy_stats/probe callbacks on all matching phy_driver entries. The file equals the pre-patch .orig byte-for-byte after LF/BOM normalization; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/intel-xway.c upstream after LF/BOM normalization is 26522 bytes, SHA256 8a57a63a38e7cd92e5d0c1090dd589eb93db170b3be94d026e34dd6a89731cef, byte-for-byte equal to intel-xway.c.orig. Upstream defines XWAY_MDIO_ERRCNT 0x15 (line13), XWAY_MDIO_ERRCNT_SEL/COUNT/SEL_RXERR (24-26), and struct xway_gphy_priv with rx_errors (182-184). xway_gphy_config_init lines316-318 writes ERRNT with SEL=RXERR; xway_gphy_probe lines321-332 allocates priv. xway_gphy_update_stats lines586-599 reads ERRNT and accumulates FIELD_GET(XWAY_MDIO_ERRCNT_COUNT,ret) into priv->rx_errors; xway_gphy_get_phy_stats lines601-609 exposes eth_stats->SymbolErrorDuringCarrier and stats->rx_errors. The xway_gphy[] phy_driver table has 10 .probe=xway_gphy_probe, 10 .update_stats=xway_gphy_update_stats and 10 .get_phy_stats=xway_gphy_get_phy_stats entries, including lines618/629/630 etc.",
+              "rejected_hunks=The 720 patch's 12 failed hunks at lines10/583.../731 are all duplicate additions of definitions, helpers and callbacks already present upstream at shifted lines 13-26/182/586-609/618+; the three reported fuzz successes likewise add nothing missing to the already-identical upstream file. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 720 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1061,6 +1074,9 @@ jobs:
             fi
             if [ -f source-audit/probe-711-handling.txt ]; then
               echo "probe_711_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-720-handling.txt ]; then
+              echo "probe_720_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
