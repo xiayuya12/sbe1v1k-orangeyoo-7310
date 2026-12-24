@@ -322,7 +322,8 @@ jobs:
           skip_737_01 = "737-01-v7.3-net-phylink-allow-PHYs-to-be-attached-in-802.3z-inba.patch"
           skip_740 = "740-v6.19-r8152-Advertise-software-timestamp-information.patch"
           skip_741 = "741-v7.1-r8152-Add-2500baseT-EEE-status-configuration-support.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741)
+          skip_743 = "743-v7.1-r8152-add-helper-functions-for-PLA-USB-OCP-registers.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -831,6 +832,18 @@ jobs:
               "rejected_hunks=All ten hunks at213/954/5399/8931/8945/8957/8965/8977/9521/9546 fail because the same registers/field/EEE logic and ops initializers already exist upstream at shifted lines 214/1021/5773-5792/9132-9210/9810+. Upstream is newer and additionally supports 5G EEE; no semantic gap and no rebase or adapted patch is needed.",
               "scope=Only this single 741 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-743-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_743}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/usb/r8152.c already contains all ten PLA/USB OCP bitwise helper functions and the corresponding refactor across r8152/rtl8153 paths (including the functions around rtl8152_start_xmit, rtl8152_get_speed, rtl_set_eee_plus, rtl_stop_rx and rtl8153_enable). The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/usb/r8152.c upstream after LF/BOM normalization is 258036 bytes, SHA256 819e607e2126125738a7446c94e68236fe411e39c016a9fe0bffe4639328abcf, equal to r8152.c.orig. Upstream already defines all ten helpers at1847-1915: ocp_dword_w0w1, ocp_word_w0w1, ocp_byte_w0w1, ocp_dword_clr_bits, ocp_dword_set_bits, ocp_word_clr_bits, ocp_word_set_bits, ocp_word_test_and_clr_bits, ocp_byte_clr_bits, ocp_byte_set_bits. Spot checks: rtl8152_start_xmit at3391-3413 matches final code, and the refactored neighboring helpers use ocp_word_clr_bits/set_bits (r8152b_reset_packet_filter3415-3419; rtl8152_nic_reset3421+). rtl8152_get_speed3459-3462 is final and following rtl_eee_plus_en3464-3472 uses ocp_word_set_bits/clr_bits on PLA_EEEP_CR. rtl_set_eee_plus3474-3483 calls that helper. rtl_stop_rx3536-3574 is final and nearby rtl_set_ifg3576-3589 uses ocp_word_w0w1/clr_bits/set_bits; rxdy_gated_en3485-3491 uses ocp_word_set_bits/clr_bits; rtl_enable3597+ uses ocp_byte_set_bits. rtl8153_enable3719-3743 calls rtl_set_ifg and uses ocp_word_clr_bits/set_bits for USB_FW_TASK at3734-3736; rtl_disable3745+ uses ocp_dword_clr_bits(PLA_RCR,RCR_ACPT_ALL) at3755.",
+              "rejected_hunks=88 of92 hunks fail and the other 4 only fuzz-match because the old ocp_read_*/ocp_write_* bit-manipulation sequences and local ocp_data temporaries have already been replaced upstream by the ten helpers. Upstream equals the patch post-image (identical normalized file) plus later changes; no semantic gap and no rebase or adapted patch is needed.",
+              "scope=Only this single 743 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1221,6 +1234,9 @@ jobs:
             fi
             if [ -f source-audit/probe-741-handling.txt ]; then
               echo "probe_741_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-743-handling.txt ]; then
+              echo "probe_743_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
