@@ -331,7 +331,8 @@ jobs:
           skip_756_02 = "756-02-v7.3-net-sfp-add-quirks-for-OEM-XGSPONST2001-and-FS-XGS-SFP-ONT-MACI.patch"
           skip_761 = "761-v6.19-net-phy-mxl-gpy-add-support-for-mxl86252-and-mxl86282.patch"
           skip_762 = "762-v7.0-net-dsa-add-tag-format-for-MxL862xx-switches.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762)
+          skip_764 = "764-v7.0-net-dsa-add-basic-initial-driver-for-MxL862xx-switch.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -948,6 +949,18 @@ jobs:
               "rejected_hunks=The four rej files and Kconfig fuzz match are only textual mismatches: upstream already has the implementation, but its enum value is the coherent newer 32 rather than old30 and several new protocols/entries shifted the context. Reapplying the older patch would be wrong; no semantic gap, no rebase or adapted patch is needed.",
               "scope=Only this single 762 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-764-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_764}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains the MxL862xx basic DSA driver skeleton and its Kconfig/Makefile wiring. drivers/net/dsa/Kconfig sources the mxl862xx Kconfig, drivers/net/dsa/Makefile builds the mxl862xx directory, the mxl862xx Kconfig/Makefile define the NET_DSA_MXL862 switch driver and objects, and all seven API/host/core source and header files already exist with the full register/command API, host transport and mdio driver probe/remove/shutdown/registration. All ten normalized upstream files are byte-identical to this run's .orig; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=All LF/BOM-normalized upstream files equal their .orig: drivers/net/dsa/Kconfig 5280 bytes SHA256 498d4da202416457bb34f0ce4daa75c2347a5d6518e1da323db0d96b7a04d19b (line87 source \"drivers/net/dsa/mxl862xx/Kconfig\"); drivers/net/dsa/Makefile 1146 bytes SHA256 687ce3a19740041b4d5dcc458d7444fbdc416fa6aadf32311eaae5991da22d56 (line24 obj-y += mxl862xx/). mxl862xx/Kconfig 398 bytes SHA256 ca6eca857a5a39881850418f096184050a545b25d4595012fa67c6b4a357e48b defines config NET_DSA_MXL862 tristate 'MaxLinear MxL862xx', depends on NET_DSA, selects CRC16 and NET_DSA_TAG_MXL_862XX, help describes MxL86282 eight 2.5G PHYs and MxL86252 five 2.5G PHYs. mxl862xx/Makefile 146 bytes SHA256 cc25404d937b03020a0d19bf4ae14c0133e06487c7c3638066f28a9cb5966c27 has obj-$(CONFIG_NET_DSA_MXL862) += mxl862xx_dsa.o and mxl862xx_dsa-y := mxl862xx.o mxl862xx-host.o mxl862xx-phylink.o. mxl862xx-api.h 62378 bytes SHA256 bad76eaa066160a51a426216cc9ce523d99b3ea6393017b4b1336075a75cae12; mxl862xx-cmd.h 3461 bytes SHA256 0f908f31bfcbb9ee284c4ad37759f7d683b11d9778ad6250690035d4ad6c75a6; mxl862xx-host.c 14264 bytes SHA256 04f64537b267f95d12092f2521ee0ed6281fc367eac79e14c05e1b51f636fd03; mxl862xx-host.h 770 bytes SHA256 fec72d28564c559524e33b421b39f3ccf7e04b4bc4ad61c2047196b59e8bfee0; mxl862xx.c 65939 bytes SHA256 c49368902d1b7f313b879840c29b0f9c0989728735e46bd338e1ad6e11ee71e2; mxl862xx.h 13746 bytes SHA256 0ac54af4460060201efdd1cb8b30b98b292f6304fc599d6a33dc1a19d0bf5ef7. mxl862xx.c has mxl862xx_probe() at2102 with dsa_register_switch() at2142, mxl862xx_remove() at2153, mxl862xx_shutdown() at2179, of_match table at2208, mdio_module_driver(mxl862xx_driver) at2220 and MODULE_DESCRIPTION Driver for MaxLinear MxL862xx switch family at2222.",
+              "rejected_hunks=The nine rejects and the drivers/net/dsa/Kconfig fuzz-match are textual only: all target files already exist upstream and are identical to the pre-patch .orig, so patch764 sees existing files and its single creation hunks all fail at1 (drivers/net/dsa/Makefile fails at19 while adding the directory object). Upstream already has the complete basic driver and wiring; no semantic gap, no rebase or adapted patch is needed.",
+              "scope=Only this single 764 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1365,6 +1378,9 @@ jobs:
             fi
             if [ -f source-audit/probe-762-handling.txt ]; then
               echo "probe_762_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; upstream enum value is newer coherent value32; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-764-handling.txt ]; then
+              echo "probe_764_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
