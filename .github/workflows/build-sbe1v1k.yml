@@ -317,7 +317,8 @@ jobs:
           skip_721_02 = "721-02-v7.1-net-dsa-mt7530-untag-VLAN-aware-bridge-PVID.patch"
           skip_721_03 = "721-03-v7.2-net-dsa-mt7530-error-out-on-failed-reads-in-ATC-VTCR.patch"
           skip_730_10 = "730-10-v6.19-net-phy-mxl-gpy-add-support-for-MxL86211C.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10)
+          skip_730_11 = "730-11-v7.0-net-phy-mxl-gpy-implement-SGMII-in-band-configuratio.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -766,6 +767,18 @@ jobs:
               "rejected_hunks=The two failed hunks at30 and1310 were trying to add the ID macro and gpy_tbl[] entry already present upstream at lines33 and1494; the middle hunk reported fuzz success at1475 but the full driver entry already exists at1404-1429. Upstream is a later superset with more IDs/callbacks; no semantic gap, no rebase or adapted patch is needed.",
               "scope=Only this single 730-10 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-730-11-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_730_11}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/mxl-gpy.c already defines gpy_inband_caps()/gpy_config_inband(), attaches both callbacks to the gpy_drivers entries, and gpy_update_interface() already stops re-enabling SGMII ANEG itself for 10/100/1000 (only assigns PHY_INTERFACE_MODE_SGMII), delegating in-band configuration to phylink. The file is byte-identical to this run's .orig after LF/BOM normalization and is a newer superset; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/mxl-gpy.c upstream after LF/BOM normalization is 41461 bytes, SHA256 f59fa4e22024f6e44fc918884e6f85090b221fd5e09c267afb7931a4671f5b6f, byte-for-byte equal to mxl-gpy.c.orig. gpy_inband_caps() upstream lines1056-1067 returns LINK_INBAND_DISABLE|LINK_INBAND_ENABLE for PHY_INTERFACE_MODE_SGMII, LINK_INBAND_DISABLE for 2500BASEX, else 0. gpy_config_inband() lines1069-1075 calls phy_modify_mmd(phydev,MDIO_MMD_VEND1,VSPEC1_SGMII_CTRL,VSPEC1_SGMII_ANEN_ANRS,(modes==LINK_INBAND_DISABLE)?0:VSPEC1_SGMII_ANEN_ANRS). gpy_drivers[] has 13 inband_caps=gpy_inband_caps and 13 config_inband=gpy_config_inband callbacks. gpy_update_interface() lines585-617 keeps the 2500BASEX ANEG handling but for SPEED_1000/100/10 only assigns PHY_INTERFACE_MODE_SGMII then breaks; the old gpy_sgmii_aneg_en-based re-enable block and its error message are absent upstream.",
+              "rejected_hunks=The failed hunk at562 tries to delete the old 10/100/1000 ANEG re-enable block already gone upstream; the failed callback hunks at1096...1304 try to add inband_caps/config_inband pairs already present at lines1109+/1136+/... (13 pairs). The three fuzz successes likewise add nothing missing to the already-identical file. Upstream is a later superset; no semantic gap and no rebase or adapted patch is needed.",
+              "scope=Only this single 730-11 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1141,6 +1154,9 @@ jobs:
             fi
             if [ -f source-audit/probe-730-10-handling.txt ]; then
               echo "probe_730_10_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-730-11-handling.txt ]; then
+              echo "probe_730_11_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
