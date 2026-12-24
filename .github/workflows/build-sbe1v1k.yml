@@ -315,7 +315,8 @@ jobs:
           skip_720 = "720-v7.2-net-phy-intel-xway-add-PHY-level-statistics-via-etht.patch"
           skip_721_01 = "721-01-v7.1-net-dsa-mt7530-fix-CPU-port-VLAN-not-being-reset.patch"
           skip_721_02 = "721-02-v7.1-net-dsa-mt7530-untag-VLAN-aware-bridge-PVID.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02)
+          skip_721_03 = "721-03-v7.2-net-dsa-mt7530-error-out-on-failed-reads-in-ATC-VTCR.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -740,6 +741,18 @@ jobs:
               "rejected_hunks=The two hunks at2445 and2636 try to add ds->untag_vlan_aware_bridge_pvid=true after assisted_learning_on_cpu_port in mt7530_setup()/mt7531_setup_common(), but upstream already has exactly those statements at shifted lines2488/2680 (and the DSA switch bit exists at dsa.h426). No semantic gap; no rebase or adapted patch is needed.",
               "scope=Only this single 721-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-721-03-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_721_03}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mt7530.c already polls ATC and VTCR with regmap_read_poll_timeout(), follows with a checked regmap_read(), propagates read errors, and has removed the mt7530_dummy_poll helper usage and post-poll blind mt7530_read() calls in both mt7530_fdb_cmd() and mt7530_vlan_cmd(). The file is byte-identical to this run's .orig after LF/BOM normalization; upstream is a later superset and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mt7530.c upstream after LF/BOM normalization is 102061 bytes, SHA256 13d49aab52fdd66c93653d99f1292b20d9386dc183acbfce8c763aa50c288807, byte-for-byte equal to mt7530.c.orig. mt7530_fdb_cmd() upstream lines249-284: ret=mt7530_write(priv,MT7530_ATC,val); if(ret)return ret; mt7530_mutex_lock(priv); ret=regmap_read_poll_timeout(priv->regmap,MT7530_ATC,val,!(val&ATC_BUSY),20,20000); if(!ret)ret=regmap_read(priv->regmap,MT7530_ATC,&val); mt7530_mutex_unlock(priv); if(ret<0)return ret; then ATC_INVALID check via val already read, no blind mt7530_read. mt7530_vlan_cmd() upstream lines1634-1665 does the same for MT7530_VTCR with VTCR_BUSY/VTCR_INVALID, checked mt7530_write and regmap_read_poll_timeout+regmap_read under mt7530_mutex_lock, returning ret on error. The already-present upstream code is newer than the patch, which only replaced the older mt7530_dummy_poll/readx_poll_timeout path.",
+              "rejected_hunks=All three hunks at246/263/1624 fail because the old mt7530_dummy_poll/readx_poll_timeout and blind reads they intend to replace are already gone, replaced upstream by regmap_read_poll_timeout/regmap_read with mutex locking and error returns. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 721-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1109,6 +1122,9 @@ jobs:
             fi
             if [ -f source-audit/probe-721-02-handling.txt ]; then
               echo "probe_721_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-721-03-handling.txt ]; then
+              echo "probe_721_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
