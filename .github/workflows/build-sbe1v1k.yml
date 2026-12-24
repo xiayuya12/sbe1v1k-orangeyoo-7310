@@ -327,7 +327,8 @@ jobs:
           skip_745 = "745-v7.1-r8152-Add-helper-functions-for-SRAM2.patch"
           skip_746 = "746-v7.1-r8152-Add-support-for-5Gbit-Link-Speeds-and-EEE.patch"
           skip_747 = "747-v7.1-r8152-Add-support-for-the-RTL8157-hardware.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747)
+          skip_756_01 = "756-01-v7.3-net-sfp-allow-prefix-matching-in-quirk-lookup.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -896,6 +897,18 @@ jobs:
               "rejected_hunks=53 of 68 hunks fail and 15 fuzz-match only because the RTL8157 IDs, descriptor v2 ops, ADV/RTL8157 PHY setup, ops initializers and related helpers already exist upstream (extended with newer RTL_VER_17/10G handling). The upstream file is byte-identical to this run's normalized .orig; no semantic gap and no rebase or adapted patch is needed.",
               "scope=Only this single 747 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-756-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_756_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/sfp.c and sfp.h already contain the SFP quirk vendor-PN prefix matching mechanism: SFP_QUIRK_F_PREFIX, struct sfp_quirk.part_prefix_match, sfp_match(..., bool prefix), the vendor exact-match/part prefix-match arguments in sfp_lookup_quirk(), and even the first prefix quirk user. Both files are byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=sfp.c upstream after LF/BOM normalization is 91077 bytes, SHA256 538ffa6f8fbaeca798754b2dec5f7c919c3bd61ba612d29672c8444b34c98808 (equals sfp.c.orig); sfp.h normalized is 1426 bytes, SHA256 c4750cd8a8a54765957b08d87335035f561c60456a3ce0c98955bcb8b4c931c8 (equals sfp.h.orig). sfp.c lines519-527 define SFP_QUIRK_F_PREFIX with .part_prefix_match=true and vendor exact semantics; a first user SFP_QUIRK_F_PREFIX(\"OEM\",\"XGSPONST2001\",sfp_fixup_potron) plus explanation is already at628-633. sfp_match() at656 takes (const char *qs,const char *str,size_t len,bool prefix); lines658-665 declare qs_len, compute strlen(qs), reject with (prefix ? qs_len > len : qs_len != len), then return !strncmp(qs,str,qs_len). sfp_lookup_quirk() lines677-680 calls sfp_match(vendor,...,false) and sfp_match(part,...,q->part_prefix_match). sfp.h struct sfp_quirk line15 already has bool part_prefix_match after the fixup callback. The pre-patch .orig already has all these lines.",
+              "rejected_hunks=The sfp.c hunks at515/628/647 and sfp.h hunk at12 fail only because the prefix match macro, modified sfp_match()/lookup arguments and part_prefix_match field already exist upstream, extended by the first quirk user. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 756-01 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1301,6 +1314,9 @@ jobs:
             fi
             if [ -f source-audit/probe-747-handling.txt ]; then
               echo "probe_747_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-756-01-handling.txt ]; then
+              echo "probe_756_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
