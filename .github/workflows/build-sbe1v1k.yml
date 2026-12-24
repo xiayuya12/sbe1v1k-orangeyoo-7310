@@ -311,7 +311,8 @@ jobs:
           skip_706_02 = "706-02-v7.3-netfilter-flowtable-restore-ieee80211-forward-path.patch"
           skip_706_03 = "706-03-v7.2-netfilter-flowtable-bail-out-if-forward-path-cannot-b.patch"
           skip_710_01 = "710-01-v7.1-net-sfp-add-quirk-for-ZOERAX-SFP-2.5G-T.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01)
+          skip_711 = "711-v7.2-net-phy-sfp-detect-presence-via-I2C-when-no-MOD_DEF0-GPIO.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -688,6 +689,18 @@ jobs:
               "rejected_hunks=The single hunk at line593 tried to append the ZOERAX quirk after the Turris entries; the hunk fails only because the table has grown (upstream already has that exact entry at line639 with surrounding blank line). No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 710-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-711-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_711}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/sfp.c already implements I2C-probed presence for cages without MOD_DEF0 GPIO: it defines T_PROBE_PRESENT/R_PROBE_ABSENT, tracks i2c_present_next, uses sfp_i2c_get_state() with throttling and consecutive-failure removal, selects that state getter in sfp_probe() when SFP_F_PRESENT is advertised, and enables need_poll polling. The file is byte-identical to this run's .orig after LF/BOM normalization; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/sfp.c upstream after LF/BOM normalization is 91077 bytes, SHA256 538ffa6f8fbaeca798754b2dec5f7c919c3bd61ba612d29672c8444b34c98808, byte-for-byte equal to sfp.c.orig. Upstream defines T_PROBE_PRESENT (500 ms) and R_PROBE_ABSENT (3) at lines210-218; struct sfp fields include i2c_block_size (250), need_poll (261), i2c_present/i2c_present_nak and i2c_present_next (263-270). sfp_i2c_get_state() lines1023-1043 is throttled by time_after_eq(jiffies, sfp->i2c_present_next), calls sfp_module_present_i2c(), asserts presence on success, requires R_PROBE_ABSENT consecutive failures before clearing it, and re-probes after T_PROBE_PRESENT. sfp_probe() lines3347-3370: if (!sfp->gpio[GPIO_MODDEF0]) { if (sff->gpios & SFP_F_PRESENT) { sfp->get_state=sfp_i2c_get_state; sfp->i2c_block_size=sfp->i2c_max_block_size; sfp->i2c_present_next=jiffies; sfp->need_poll=true; } else sfp->get_state=sff_gpio_get_state; }. sfp_poll() lines3230-3241 and the final schedule at lines3430-3431 respect need_poll. The pre-patch .orig already contains the same lines at1023-1043/3361-3370/3239/3430-3431.",
+              "rejected_hunks=The fourth hunk at line3221 is exactly the sfp_probe() no-GPIO branch already present upstream at lines3361-3370; it fails only because the file has grown and line numbers shifted. The earlier three hunks report success with fuzz because their definitions are likewise already in the file (upstream is the patch post-image), so no missing functionality is supplied. No semantic gap, no rebase or adapted patch is needed.",
+              "scope=Only this single 711 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1045,6 +1058,9 @@ jobs:
             fi
             if [ -f source-audit/probe-710-01-handling.txt ]; then
               echo "probe_710_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-711-handling.txt ]; then
+              echo "probe_711_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
