@@ -319,7 +319,8 @@ jobs:
           skip_730_10 = "730-10-v6.19-net-phy-mxl-gpy-add-support-for-MxL86211C.patch"
           skip_730_11 = "730-11-v7.0-net-phy-mxl-gpy-implement-SGMII-in-band-configuratio.patch"
           skip_736 = "736-v7.4-net-ethernet-mtk_eth_soc-reset-dma_addr-for-every-RX.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736)
+          skip_737_01 = "737-01-v7.3-net-phylink-allow-PHYs-to-be-attached-in-802.3z-inba.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -792,6 +793,18 @@ jobs:
               "rejected_hunks=The hunk at2209 failed because the declaration is already dma_addr_t dma_addr; at upstream line2213; the second hunk at2218 reported fuzz success at2225 because the per-iteration comment and dma_addr = DMA_MAPPING_ERROR reset already exist at2222-2226. No semantic gap; no rebase or adapted patch is needed.",
               "scope=Only this single 736 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-737-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_737_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/phylink.c already has the relaxed PHY attachment rules: phylink_expects_phy() returns false only for MLO_AN_FIXED and otherwise true, and phylink_attach_phy() only WARNs/fails for MLO_AN_FIXED. Neither function has the MLO_AN_INBAND && phy_interface_mode_is_8023z exclusion. The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/phylink.c upstream after LF/BOM normalization is 127232 bytes, SHA256 3c87cdd1777cc05b488b539fb4e8e875aaaa4b41779823f31f8d6ec6c30205a0, byte-for-byte equal to phylink.c.orig. phylink_expects_phy() upstream lines1969-1975 is only if (pl->cfg_link_an_mode == MLO_AN_FIXED) return false; return true; then EXPORT_SYMBOL_GPL; it no longer excludes MLO_AN_INBAND with phy_interface_mode_is_8023z. phylink_attach_phy() upstream lines2219-2234 begins u32 flags=0; if (WARN_ON(pl->cfg_link_an_mode == MLO_AN_FIXED)) return -EINVAL; then checks pl->phydev and attaches via phy_attach_direct(); the old WARN_ON with MLO_AN_INBAND && phy_interface_mode_is_8023z(interface) && !pl->sfp_bus is gone. The pre-patch .orig already has both simplified bodies at the same lines.",
+              "rejected_hunks=The two hunks at1956 and2211 try to remove the MLO_AN_INBAND && phy_interface_mode_is_8023z conditions, but upstream already has only the MLO_AN_FIXED check in both functions (patch post-image). No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 737-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1173,6 +1186,9 @@ jobs:
             fi
             if [ -f source-audit/probe-736-handling.txt ]; then
               echo "probe_736_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-737-01-handling.txt ]; then
+              echo "probe_737_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
