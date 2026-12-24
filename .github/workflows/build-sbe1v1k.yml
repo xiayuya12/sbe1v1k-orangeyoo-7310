@@ -320,7 +320,8 @@ jobs:
           skip_730_11 = "730-11-v7.0-net-phy-mxl-gpy-implement-SGMII-in-band-configuratio.patch"
           skip_736 = "736-v7.4-net-ethernet-mtk_eth_soc-reset-dma_addr-for-every-RX.patch"
           skip_737_01 = "737-01-v7.3-net-phylink-allow-PHYs-to-be-attached-in-802.3z-inba.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01)
+          skip_740 = "740-v6.19-r8152-Advertise-software-timestamp-information.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -805,6 +806,18 @@ jobs:
               "rejected_hunks=The two hunks at1956 and2211 try to remove the MLO_AN_INBAND && phy_interface_mode_is_8023z conditions, but upstream already has only the MLO_AN_FIXED check in both functions (patch post-image). No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 737-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-740-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_740}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/usb/r8152.c already advertises software timestamping: struct ethtool_ops ops sets .get_ts_info = ethtool_op_get_ts_info right after .set_pauseparam, and rtl8152_start_xmit() already calls skb_tx_timestamp(skb). The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/usb/r8152.c upstream after LF/BOM normalization is 258036 bytes, SHA256 819e607e2126125738a7446c94e68236fe411e39c016a9fe0bffe4639328abcf, byte-for-byte equal to r8152.c.orig. The static const struct ethtool_ops ops block upstream lines9541-9566 ends with .get_pauseparam=rtl8152_get_pauseparam, .set_pauseparam=rtl8152_set_pauseparam (9564) and .get_ts_info=ethtool_op_get_ts_info at9565. rtl8152_start_xmit() at lines3391-3396 calls skb_tx_timestamp(skb) at3396 before queueing, which is the software timestamp transmission path that the advertisement complements. The pre-patch .orig already contains .get_ts_info at9565 and skb_tx_timestamp at3396.",
+              "rejected_hunks=The single hunk at9316 tries to add .get_ts_info=ethtool_op_get_ts_info after set_pauseparam, but upstream already has that exact member at shifted line9565 in the ethtool_ops block. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 740 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1189,6 +1202,9 @@ jobs:
             fi
             if [ -f source-audit/probe-737-01-handling.txt ]; then
               echo "probe_737_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-740-handling.txt ]; then
+              echo "probe_740_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
