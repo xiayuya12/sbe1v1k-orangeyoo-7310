@@ -308,7 +308,8 @@ jobs:
           skip_704 = "704-v7.3-net-phylink-treat-PSGMII-as-an-inband-capable-interface.patch"
           skip_705_02 = "705-02-v7.0-net-stmmac-Add-glue-driver-for-Motorcomm-YT6801-ethernet.patch"
           skip_706_01 = "706-01-v7.3-net-pass-net_device_path_ctx-to-dev_fill_forward_path.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01)
+          skip_706_02 = "706-02-v7.3-netfilter-flowtable-restore-ieee80211-forward-path.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -648,6 +649,18 @@ jobs:
               "upstream_evidence=include/linux/netdevice.h upstream lines 949-961 define struct net_device_path_ctx (dev, daddr, ether_type, num_vlans/vlan, ieee80211) and lines 3454-3456 declare int dev_fill_forward_path(struct net_device_path_ctx *ctx, struct net_device_path_stack *stack) plus dev_fill_forward_path_release(). net/core/dev.c upstream lines 774-815 define dev_fill_forward_path(ctx,stack): zero num_paths, loop while ctx->dev and ndo_fill_forward_path exist, call ndo_fill_forward_path(ctx,path), detect last_dev==ctx->dev via goto err_out, and on err_out call dev_fill_forward_path_release(stack). Upstream airoha_ppe.c line 286 has struct net_device_path_ctx ctx and line 298 calls dev_fill_forward_path(&ctx,&stack); mtk_ppe_offload.c lines 95/110 do the same; nf_flow_table_path.c lines 53-55 initialize ctx with .dev and .ether_type and line 82 calls dev_fill_forward_path(&ctx,stack). Normalized (LF, BOM-stripped) upstream airoha/mtk/dev.c/nf_flow files are byte-identical to this run's .orig (SHA256 945c486b943d55e8e7b191202c1a0034c21c13e69883d9710a415ec9d7a4719e, 44d0595cd32ba092bbbf17ff474d29597d3ba90f8eb7527be4890886baa4f218, 2bb1350c613fb25ae73ad32a3a429f2cc876225bb3adc947b75a71c6bab152f2, 1174c5dddf2d5070bf22d034d91748a6b1a5299a9738bec303ecdd7ac25060ce). The upstream netdevice.h differs from .orig only by the extra netdev_from_priv helper applied earlier to the build tree; the dev_fill_forward_path prototype is already the ctx-pointer form in both.",
               "rejected_hunks=All five rejects try to convert old (dev,daddr) callers and the old dev_fill_forward_path signature to ctx; v7.3.10 already has the ctx-pointer signature and all three callers pass &ctx. Upstream is even newer (ether_type carried in ctx, release helper, stack num_paths handling), so the failures are already-applied/superset only. No semantic gap, no rebase or replacement patch is needed.",
               "scope=Only this single 706-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-706-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_706_02}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains DEV_PATH_IEEE80211, the bool ieee80211 field in struct net_device_path_ctx, the mac80211 ndo_fill_forward_path logic that emits DEV_PATH_IEEE80211 when ctx->ieee80211 is set, and nf_flow_table_path setting ctx.ieee80211 and handling DEV_PATH_IEEE80211. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=include/linux/netdevice.h upstream enum net_device_path_type lines884-893 includes DEV_PATH_IEEE80211 at892 (after later-added DEV_PATH_TUN); struct net_device_path_ctx lines949-961 includes bool ieee80211 at960. net/netfilter/nf_flow_table_path.c upstream lines53-57 initialize ctx with .dev, .ether_type and .ieee80211=true (line56); nft_dev_path_info switch lines116-130 includes case DEV_PATH_IEEE80211 at118 and breaks for path->type DEV_PATH_ETHERNET || DEV_PATH_IEEE80211 || DEV_PATH_DSA at127-129. net/mac80211/iface.c upstream lines1052-1065 define ieee80211_netdev_fill_forward_path with if (ctx->ieee80211) { path->type=DEV_PATH_IEEE80211; path->dev=ctx->dev; ctx->dev=NULL; return 0; } at1060-1065. LF/BOM-normalized upstream iface.c (71905 bytes) and nf_flow_table_path.c (8857 bytes, SHA256 1174c5dddf2d5070bf22d034d91748a6b1a5299a9738bec303ecdd7ac25060ce) are byte-identical to the .orig copies from this run. Upstream netdevice.h differs from .orig only by the earlier netdev_from_priv helper applied in the build tree; both already contain the enum value and ieee80211 field.",
+              "rejected_hunks=The netdevice.h hunks at880/932 fail because DEV_PATH_IEEE80211 and bool ieee80211 already exist at shifted upstream lines892/960; the nf_flow hunks at51/107/114 fail because .ieee80211=true and both DEV_PATH_IEEE80211 handling changes already exist at lines56/118/128. The iface.c hunk reports success with fuzz2 at1064 although upstream already has the ctx->ieee80211 block at1060-1065, so it supplies no missing functionality. Upstream is a later superset (also includes DEV_PATH_TUN); no semantic gap, no rebase or replacement patch.",
+              "scope=Only this single 706-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -997,6 +1010,9 @@ jobs:
             fi
             if [ -f source-audit/probe-706-01-handling.txt ]; then
               echo "probe_706_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-706-02-handling.txt ]; then
+              echo "probe_706_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
