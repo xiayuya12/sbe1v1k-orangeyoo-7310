@@ -314,7 +314,8 @@ jobs:
           skip_711 = "711-v7.2-net-phy-sfp-detect-presence-via-I2C-when-no-MOD_DEF0-GPIO.patch"
           skip_720 = "720-v7.2-net-phy-intel-xway-add-PHY-level-statistics-via-etht.patch"
           skip_721_01 = "721-01-v7.1-net-dsa-mt7530-fix-CPU-port-VLAN-not-being-reset.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01)
+          skip_721_02 = "721-02-v7.1-net-dsa-mt7530-untag-VLAN-aware-bridge-PVID.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -727,6 +728,18 @@ jobs:
               "rejected_hunks=Hunks #2-#7 at1689/1700/1895/2026/2052/2094 fail because upstream already carries the fixed loop skip, setup_vlan0 call, VID0 guards and removed CPU PCR/PVC writes, with code refactored to regmap/mutex helpers. Hunk #1 fuzz-matched at1680 only because helpers already exist in newer form. No semantic gap; no rebase or adapted patch is needed.",
               "scope=Only this single 721-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-721-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_721_02}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mt7530.c already sets ds->untag_vlan_aware_bridge_pvid=true in both mt7530_setup() and mt7531_setup_common(), and include/net/dsa.h already has the u32 untag_vlan_aware_bridge_pvid:1 bit in struct dsa_switch. The mt7530.c file is byte-identical to this run's .orig after LF/BOM normalization; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mt7530.c upstream after LF/BOM normalization is 102061 bytes, SHA256 13d49aab52fdd66c93653d99f1292b20d9386dc183acbfce8c763aa50c288807, byte-for-byte equal to mt7530.c.orig. In upstream mt7530_setup() lines2487-2491 read ds->assisted_learning_on_cpu_port = true; ds->untag_vlan_aware_bridge_pvid = true; ds->mtu_enforcement_ingress = true; ds->ageing_time_min... In mt7531_setup_common() lines2679-2683 the same two flags are set (untag_vlan_aware_bridge_pvid at2680) followed by mtu_enforcement_ingress and ageing times. The pre-patch .orig already has the flag at lines2488 and2680. include/net/dsa.h upstream struct dsa_switch line426 declares u32 untag_vlan_aware_bridge_pvid:1 (neighbouring assisted_learning_on_cpu_port at431).",
+              "rejected_hunks=The two hunks at2445 and2636 try to add ds->untag_vlan_aware_bridge_pvid=true after assisted_learning_on_cpu_port in mt7530_setup()/mt7531_setup_common(), but upstream already has exactly those statements at shifted lines2488/2680 (and the DSA switch bit exists at dsa.h426). No semantic gap; no rebase or adapted patch is needed.",
+              "scope=Only this single 721-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1093,6 +1106,9 @@ jobs:
             fi
             if [ -f source-audit/probe-721-01-handling.txt ]; then
               echo "probe_721_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-721-02-handling.txt ]; then
+              echo "probe_721_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
