@@ -301,7 +301,8 @@ jobs:
           skip_700_07 = "700-07-v7.0-net-sched-cake-avoid-separate-allocation-of-struct-c.patch"
           skip_701_01 = "701-01-v7.0-net-sched-sch_cake-avoid-sync-overhead-when-unlimite.patch"
           skip_701_02 = "701-02-v7.0-net-sched-sch_cake-fixup-cake_mq-rate-adjustment-for.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02)
+          skip_701_03 = "701-03-v7.2-net-sched-sch_cake-skip-clearing-unused-tins-during-.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -557,6 +558,18 @@ jobs:
               "upstream_evidence=net/sched/sch_cake.c line 394 forward-declares static void cake_configure_rates(struct Qdisc *sch, u64 rate, bool rate_adjust). cake_dequeue() line 2049 calls cake_configure_rates(sch,new_rate,true) during shared rate sync. Lines 2375/2392/2466/2512/2552 define cake_config_besteffort/precedence/diffserv8/diffserv4/diffserv3 with (struct Qdisc *sch, u64 rate, u32 mtu) and no longer read q->config->rate_bps/psched_mtu internally. Lines 2584-2623 define cake_configure_rates: mtu = likely(rate_adjust) ? 0 : psched_mtu(qdisc_dev(sch)); switch q->tin_mode calls every cake_config_* helper with (sch,rate,mtu); if (!rate_adjust) it clears tin_cnt..CAKE_MAX_TINS; then sets qd->rate_ns/rate_shft from ft. cake_reconfigure() at line 2631 calls cake_configure_rates(sch, qd->config->rate_bps, false). The pre-patch sch_cake.c.orig has the same markers at lines 394/2049/2375/2392/2466/2512/2552/2584/2631.",
               "rejected_hunks=All 12 hunks fail because the old unparameterised cake_config_* helpers and old direct cake_set_rate sync path are already replaced by the new cake_configure_rates flow at shifted upstream lines. Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
               "scope=Only this single 701-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-701-03-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_701_03}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 net/sched/sch_cake.c already wraps the unused-tins clearing loop in if (!rate_adjust) inside cake_configure_rates(), so clearing and mtu_time updates are skipped for dequeue-path rate_adjust=true calls. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=net/sched/sch_cake.c cake_configure_rates() lines 2584-2623: line 2586 defines mtu = likely(rate_adjust) ? 0 : psched_mtu(qdisc_dev(sch)); lines 2614-2619 are exactly if (!rate_adjust) { for (c = qd->tin_cnt; c < CAKE_MAX_TINS; c++) { cake_clear_tin(sch, c); qd->tins[c].cparams.mtu_time = qd->tins[ft].cparams.mtu_time; } }; lines 2621-2622 set qd->rate_ns/rate_shft. cake_dequeue() line 2049 calls cake_configure_rates(sch,new_rate,true), so the clear loop is skipped on shared-rate adjustment. The same guard is present in pre-patch sch_cake.c.orig at lines 2614-2620.",
+              "rejected_hunks=The single hunk at line 2602 tries to wrap the existing clear loop in if (!rate_adjust), but upstream already has that exact wrapper at lines 2614-2619 (only line offset differs). Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
+              "scope=Only this single 701-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -885,6 +898,9 @@ jobs:
             fi
             if [ -f source-audit/probe-701-02-handling.txt ]; then
               echo "probe_701_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-701-03-handling.txt ]; then
+              echo "probe_701_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
