@@ -323,7 +323,8 @@ jobs:
           skip_740 = "740-v6.19-r8152-Advertise-software-timestamp-information.patch"
           skip_741 = "741-v7.1-r8152-Add-2500baseT-EEE-status-configuration-support.patch"
           skip_743 = "743-v7.1-r8152-add-helper-functions-for-PLA-USB-OCP-registers.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743)
+          skip_744 = "744-v7.1-r8152-add-helper-functions-for-PHY-OCP-registers.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -844,6 +845,18 @@ jobs:
               "rejected_hunks=88 of92 hunks fail and the other 4 only fuzz-match because the old ocp_read_*/ocp_write_* bit-manipulation sequences and local ocp_data temporaries have already been replaced upstream by the ten helpers. Upstream equals the patch post-image (identical normalized file) plus later changes; no semantic gap and no rebase or adapted patch is needed.",
               "scope=Only this single 743 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-744-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_744}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/usb/r8152.c already contains all nine PHY/SRAM/MDIO OCP bit-manipulation helpers and the corresponding refactor across the PHY init/EEE paths. The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/usb/r8152.c upstream after LF/BOM normalization is 258036 bytes, SHA256 819e607e2126125738a7446c94e68236fe411e39c016a9fe0bffe4639328abcf, equal to r8152.c.orig. Upstream defines all nine helpers at1918-2000: ocp_reg_w0w1(1918), ocp_reg_clr_bits(1927), ocp_reg_set_bits(1932), sram_write_w0w1(1937), sram_clr_bits(1946), sram_set_bits(1951), r8152_mdio_clr_bit(1977), r8152_mdio_set_bit(1985), r8152_mdio_test_and_clr_bit(1993). Spot checks (hunk titles name the preceding function; actual changes start in the following function): r8156_ups_flags() at4065-4145 is final, and the following rtl_green_en()4147-4155 uses sram_set_bits/sram_clr_bits at4150/4152. rtl_reset_ocp_base()4572-4575 is final, and following rtl_phy_patch_request()4577+ uses ocp_reg_set_bits at4583 and ocp_reg_clr_bits at4586. rtl_patch_key_set()4612-4624 uses ocp_reg_clr_bits(OCP_PHY_LOCK,PATCH_LOCK) at4619. r8152_mmd_write()5720-5725 is final, and following r8152_eee_en()5727+ uses ocp_reg_w0w1 at5733/5740/5745/5752 plus ocp_reg_set_bits/clr_bits at5737/5749 etc. rtl_eee_enable()5794-5842 is final, and following r8152b_enable_fc() uses r8152_mdio_set_bit at5846; r8152_mdio_clr_bit is used at6206 and r8152_mdio_test_and_clr_bit at7221/7274/7386/7463/7757/7999. The pre-patch .orig already has these helpers and call sites.",
+              "rejected_hunks=Of 36 hunks only #1/#14/#28 fuzz-match and 33 fail because the nine helpers and all the simplified call sites already exist upstream at shifted lines; the old ocp_reg_read/ocp_reg_write local read-modify-write sequences the patch replaces are gone. Upstream is identical to the normalized .orig and is the newer superset; no semantic gap and no rebase or adapted patch is needed.",
+              "scope=Only this single 744 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1237,6 +1250,9 @@ jobs:
             fi
             if [ -f source-audit/probe-743-handling.txt ]; then
               echo "probe_743_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-744-handling.txt ]; then
+              echo "probe_744_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
