@@ -313,7 +313,8 @@ jobs:
           skip_710_01 = "710-01-v7.1-net-sfp-add-quirk-for-ZOERAX-SFP-2.5G-T.patch"
           skip_711 = "711-v7.2-net-phy-sfp-detect-presence-via-I2C-when-no-MOD_DEF0-GPIO.patch"
           skip_720 = "720-v7.2-net-phy-intel-xway-add-PHY-level-statistics-via-etht.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720)
+          skip_721_01 = "721-01-v7.1-net-dsa-mt7530-fix-CPU-port-VLAN-not-being-reset.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -714,6 +715,18 @@ jobs:
               "rejected_hunks=The 720 patch's 12 failed hunks at lines10/583.../731 are all duplicate additions of definitions, helpers and callbacks already present upstream at shifted lines 13-26/182/586-609/618+; the three reported fuzz successes likewise add nothing missing to the already-identical upstream file. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 720 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-721-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_721_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mt7530.c already contains the CPU-port VLAN-unaware restoration: mt7530_port_set_vlan_unaware() skips the current port, calls mt7530_setup_vlan0() to restore VID0 under the mutex when all user ports are removed, and port_vlan_add/del skip VID0 so bridge VLAN ops cannot corrupt it. The file is byte-identical to this run's .orig after LF/BOM normalization; upstream is a later regmap/mutex-refactored superset, so skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mt7530.c upstream after LF/BOM normalization is 102061 bytes, SHA256 13d49aab52fdd66c93653d99f1292b20d9386dc183acbfce8c763aa50c288807, byte-for-byte equal to mt7530.c.orig. Upstream already has mt7530_vlan_cmd() at1634-1665 and mt7530_setup_vlan0() at1667-1681 (validates IVL_MAC|EG_CON|PORT_MEM(ALL)|FID_BRIDGED|VLAN_VALID then mt7530_vlan_cmd(WR_VID,0)). mt7530_port_set_vlan_unaware() lines1707-1715 skips the current port with if (i==port) continue and then checks other user ports; lines1720-1724 if (all_user_ports_removed) lock reg_mutex, call mt7530_setup_vlan0(priv), unlock. mt7530_port_vlan_add lines2027-2032 comments VID0 is exclusively managed by setup_vlan0 and does if (vlan->vid==0) goto skip_vlan_table; mt7530_port_vlan_del lines2078-2080 does the same. Upstream's vlan_cmd uses newer mt7530_write/regmap_read_poll_timeout + mt7530_mutex_lock and mt7530_setup_vlan0 is shared by other call sites (2608/2741), a refactored superset.",
+              "rejected_hunks=Hunks #2-#7 at1689/1700/1895/2026/2052/2094 fail because upstream already carries the fixed loop skip, setup_vlan0 call, VID0 guards and removed CPU PCR/PVC writes, with code refactored to regmap/mutex helpers. Hunk #1 fuzz-matched at1680 only because helpers already exist in newer form. No semantic gap; no rebase or adapted patch is needed.",
+              "scope=Only this single 721-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1077,6 +1090,9 @@ jobs:
             fi
             if [ -f source-audit/probe-720-handling.txt ]; then
               echo "probe_720_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-721-01-handling.txt ]; then
+              echo "probe_721_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
