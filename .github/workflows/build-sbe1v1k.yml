@@ -297,7 +297,8 @@ jobs:
           skip_700_03 = "700-03-v7.0-net-sched-sch_cake-Add-cake_mq-qdisc-for-using-cake-.patch"
           skip_700_04 = "700-04-v7.0-net-sched-sch_cake-Share-config-across-cake_mq-sub-q.patch"
           skip_700_05 = "700-05-v7.0-net-sched-sch_cake-share-shaper-state-across-sub-ins.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05)
+          skip_700_06 = "700-06-v7.0-selftests-tc-testing-add-selftests-for-cake_mq-qdisc.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -505,6 +506,18 @@ jobs:
               "upstream_evidence=include/uapi/linux/pkt_sched.h line 1049 defines TCA_CAKE_STATS_ACTIVE_QUEUES before __TCA_CAKE_STATS_MAX; Documentation/netlink/specs/tc.yaml lines 2210-2212 list name active-queues type u32 after blue-timer-us/s32. net/sched/sch_cake.c line 205 has u64 sync_time in cake_sched_config (line216 is_shared); lines264-267 define the mq sync state last_checked_active,last_active,active_queues in cake_sched_data. cake_dequeue lines2020-2052 checks q->config->is_shared && q->rate_ns and elapsed >= sync_time, scans other tx queues/qlen/last_active, increments num_active_qs, divides rate_bps by num_active_qs, applies via later helper cake_configure_rates(sch,new_rate,true) (which handles rate-only update and sets qd->rate_ns/rate_shft), and writes last_checked_active/active_queues. Line2255 WRITE_ONCE(q->last_active,now); cake_config_init sets sync_time=200*NSEC_PER_USEC at2831; cake_init initializes active_queues=0 and last_checked_active=0 at2897-2898; cake_dump_stats at3023 emits PUT_STAT_U32(ACTIVE_QUEUES, READ_ONCE(q->active_queues)).",
               "rejected_hunks=The failed UAPI hunk and the six cake.c hunks target earlier line offsets and pre-refactor helpers: upstream already has the enum and tc.yaml attribute, sync fields, active-queue scanning/scaling, last_active update, initialization and stats dump at the lines above. The three fuzzy successes in cake.c and the tc.yaml hunk matched existing evolved code. No semantic gap, so no rebase or replacement patch is needed. Actual failure-logs rej SHA256 values are include/uapi/linux/pkt_sched.h.rej=29f0529a60ab6c452c26e1cf6f0baf4834f2c1e0863e03871b7ebd4d536b64e0 and net/sched/sch_cake.c.rej=f653d2fc32d33539bfaa033605cf07bdbb7a525285dd4356f56159318e829eb0.",
               "scope=Only this single 700-05 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-700-06-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_700_06}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains tools/testing/selftests/tc-testing/tc-tests/qdiscs/cake_mq.json, and its content is byte-for-byte identical to the file that 700-06 adds (LF-normalized 20328 bytes, 559 lines, SHA256 53e82842d715a4f6e7ae421ccb97cd3f8d5311b5f179ff07c3fc260c9ac1d7a5, 25 tests). The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=The upstream file at tools/testing/selftests/tc-testing/tc-tests/qdiscs/cake_mq.json exists and normalizes to 20328 bytes, 559 lines, SHA256 53e82842d715a4f6e7ae421ccb97cd3f8d5311b5f179ff07c3fc260c9ac1d7a5 with 25 tests: 684b, 7ee8, 1f87, e9cf, 7c05, 5a77, 8f7a, 7ef7, 2e4d, b3e6, 62cd, 0df3, 9a75, cdef, 93dd, 1475, 7bf1, ee55, 6df9, 67e2, 2de4, 5f62, 038e, 7bdc, 18e0. The same normalized content is present in the run's cake_mq.json.orig (pre-patch copy) and is exactly equal to the plus-lines added by 700-06; therefore upstream is the exact patch post-image, not merely an older partial file.",
+              "rejected_hunks=The patch says it would create cake_mq.json, which already exists; its single hunk (Hunk #1 FAILED at 1) attempts to add the full 559-line file again. Since upstream already has that exact content, no semantic gap exists and no rebase or replacement patch is needed.",
+              "scope=Only this single 700-06 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -821,6 +834,9 @@ jobs:
             fi
             if [ -f source-audit/probe-700-05-handling.txt ]; then
               echo "probe_700_05_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-700-06-handling.txt ]; then
+              echo "probe_700_06_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
