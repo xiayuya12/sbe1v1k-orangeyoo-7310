@@ -318,7 +318,8 @@ jobs:
           skip_721_03 = "721-03-v7.2-net-dsa-mt7530-error-out-on-failed-reads-in-ATC-VTCR.patch"
           skip_730_10 = "730-10-v6.19-net-phy-mxl-gpy-add-support-for-MxL86211C.patch"
           skip_730_11 = "730-11-v7.0-net-phy-mxl-gpy-implement-SGMII-in-band-configuratio.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11)
+          skip_736 = "736-v7.4-net-ethernet-mtk_eth_soc-reset-dma_addr-for-every-RX.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -779,6 +780,18 @@ jobs:
               "rejected_hunks=The failed hunk at562 tries to delete the old 10/100/1000 ANEG re-enable block already gone upstream; the failed callback hunks at1096...1304 try to add inband_caps/config_inband pairs already present at lines1109+/1136+/... (13 pairs). The three fuzz successes likewise add nothing missing to the already-identical file. Upstream is a later superset; no semantic gap and no rebase or adapted patch is needed.",
               "scope=Only this single 730-11 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-736-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_736}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/ethernet/mediatek/mtk_eth_soc.c already declares dma_addr_t dma_addr without initialization at function scope and resets dma_addr = DMA_MAPPING_ERROR at the start of every mtk_poll_rx() loop iteration, with the release path keyed off that sentinel. The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/ethernet/mediatek/mtk_eth_soc.c upstream after LF/BOM normalization is 145588 bytes, SHA256 3338473848b88f9fc0ebe476e85efe1a19e9c2eb850d8981b658062a2c3f7689, byte-for-byte equal to mtk_eth_soc.c.orig. mtk_poll_rx() starts at2201; line2213 is dma_addr_t dma_addr; (no initializer). Inside while (done < budget), lines2222-2226 carry the comment about release paths and execute dma_addr = DMA_MAPPING_ERROR; before ring/descriptor handling, so every RX iteration starts from the sentinel; dma_addr is later overwritten by dma_map_single at2326 or the page_pool mapping, and release_desc at2399 uses the line2401 check dma_addr == DMA_MAPPING_ERROR to restore the descriptor's own rxd2 address bits. The pre-patch .orig already has the identical lines2213/2222-2226/2326/2399-2401.",
+              "rejected_hunks=The hunk at2209 failed because the declaration is already dma_addr_t dma_addr; at upstream line2213; the second hunk at2218 reported fuzz success at2225 because the per-iteration comment and dma_addr = DMA_MAPPING_ERROR reset already exist at2222-2226. No semantic gap; no rebase or adapted patch is needed.",
+              "scope=Only this single 736 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1157,6 +1170,9 @@ jobs:
             fi
             if [ -f source-audit/probe-730-11-handling.txt ]; then
               echo "probe_730_11_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-736-handling.txt ]; then
+              echo "probe_736_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
