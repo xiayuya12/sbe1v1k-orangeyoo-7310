@@ -296,7 +296,8 @@ jobs:
           skip_700_02 = "700-02-v7.0-net-sched-sch_cake-Factor-out-config-variables-into-.patch"
           skip_700_03 = "700-03-v7.0-net-sched-sch_cake-Add-cake_mq-qdisc-for-using-cake-.patch"
           skip_700_04 = "700-04-v7.0-net-sched-sch_cake-Share-config-across-cake_mq-sub-q.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04)
+          skip_700_05 = "700-05-v7.0-net-sched-sch_cake-share-shaper-state-across-sub-ins.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -492,6 +493,18 @@ jobs:
               "upstream_evidence=net/sched/sch_cake.c line 216 adds u8 is_shared to struct cake_sched_config; lines 2020-2021 use q->config->is_shared and sync_time for shared rate sync (later feature). Lines 2652-... define cake_config_change with bool *overhead_changed; line 2679 rejects nested q->is_shared change with -EOPNOTSUPP; overhead flags are set at 2718/2723; the cake_change wrapper at 2780-2807 rejects q->is_shared, calls cake_config_change and resets overhead stats. cake_config_init at 2818 takes bool is_shared and sets q->is_shared at 2830 (plus sync_time at 2831); cake_init embeds/uses initial_config at 2837-2848; cake_config_replace exists at 2903 and cake_config_dump at 2911, with cake_dump calling cake_config_dump(qd->config) at 2992. cake_mq_sched at 3261-3264 embeds cake_config; cake_mq_init at 3271-3294 calls cake_config_init(&priv->cake_config,true), cake_config_change on opt, registers mq children and calls cake_config_replace on each child; cake_mq_dump at 3296-3302 dumps shared config; cake_mq_change at 3304-3336 calls cake_config_change and resets/reconfigures each child. These are the 700-04 semantics adapted onto the later cake_mq code that embeds cake_sched_config.",
               "rejected_hunks=12 of 14 hunks fail because the target old code has already been transformed: upstream already has is_shared, the cake_config_* split and the shared cake_mq init/change/dump logic at shifted lines; Hunk #4 and #12 only fuzzy-match existing evolved code. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 700-04 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-700-05-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_700_05}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains TCA_CAKE_STATS_ACTIVE_QUEUES, the tc.yaml active-queues u32 attribute, and the shared shaper state across cake_mq sub-instances: sync_time/is_shared config fields, last_checked_active/last_active/active_queues per instance, periodic lockless active queue counting and rate division, last_active update, sync initialization, and ACTIVE_QUEUES stats dump. Upstream is a later superset. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=include/uapi/linux/pkt_sched.h line 1049 defines TCA_CAKE_STATS_ACTIVE_QUEUES before __TCA_CAKE_STATS_MAX; Documentation/netlink/specs/tc.yaml lines 2210-2212 list name active-queues type u32 after blue-timer-us/s32. net/sched/sch_cake.c line 205 has u64 sync_time in cake_sched_config (line216 is_shared); lines264-267 define the mq sync state last_checked_active,last_active,active_queues in cake_sched_data. cake_dequeue lines2020-2052 checks q->config->is_shared && q->rate_ns and elapsed >= sync_time, scans other tx queues/qlen/last_active, increments num_active_qs, divides rate_bps by num_active_qs, applies via later helper cake_configure_rates(sch,new_rate,true) (which handles rate-only update and sets qd->rate_ns/rate_shft), and writes last_checked_active/active_queues. Line2255 WRITE_ONCE(q->last_active,now); cake_config_init sets sync_time=200*NSEC_PER_USEC at2831; cake_init initializes active_queues=0 and last_checked_active=0 at2897-2898; cake_dump_stats at3023 emits PUT_STAT_U32(ACTIVE_QUEUES, READ_ONCE(q->active_queues)).",
+              "rejected_hunks=The failed UAPI hunk and the six cake.c hunks target earlier line offsets and pre-refactor helpers: upstream already has the enum and tc.yaml attribute, sync fields, active-queue scanning/scaling, last_active update, initialization and stats dump at the lines above. The three fuzzy successes in cake.c and the tc.yaml hunk matched existing evolved code. No semantic gap, so no rebase or replacement patch is needed. Actual failure-logs rej SHA256 values are include/uapi/linux/pkt_sched.h.rej=29f0529a60ab6c452c26e1cf6f0baf4834f2c1e0863e03871b7ebd4d536b64e0 and net/sched/sch_cake.c.rej=f653d2fc32d33539bfaa033605cf07bdbb7a525285dd4356f56159318e829eb0.",
+              "scope=Only this single 700-05 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -805,6 +818,9 @@ jobs:
             fi
             if [ -f source-audit/probe-700-04-handling.txt ]; then
               echo "probe_700_04_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-700-05-handling.txt ]; then
+              echo "probe_700_05_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
