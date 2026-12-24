@@ -325,7 +325,8 @@ jobs:
           skip_743 = "743-v7.1-r8152-add-helper-functions-for-PLA-USB-OCP-registers.patch"
           skip_744 = "744-v7.1-r8152-add-helper-functions-for-PHY-OCP-registers.patch"
           skip_745 = "745-v7.1-r8152-Add-helper-functions-for-SRAM2.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745)
+          skip_746 = "746-v7.1-r8152-Add-support-for-5Gbit-Link-Speeds-and-EEE.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -870,6 +871,18 @@ jobs:
               "rejected_hunks=5 of6 hunks fail (#1 macro at219, #3 at7224, #4 at7431, #5 at7518, #6 at7603) and the middle hunk fuzz-matches at1974 because those definitions and all SRAM2 call-site conversions already exist upstream at shifted lines. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 745 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-746-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_746}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/usb/r8152.c already supports 5Gbit link speeds and 5Gbit EEE: it defines NWAY_5000M_FULL, _5000bps, is_speed_5000, RTL_ADVERTISED_5000_FULL and support_5000full, handles RTL8157 5G setup and ethtool get/set/link_ksettings paths, and advertises/handles MDIO_EEE_5GT in r8156_eee_en(), r8152_set_eee() and r8153_get_eee(). Upstream is a later superset (also has 10G support). The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/usb/r8152.c upstream after LF/BOM normalization is 258036 bytes, SHA256 819e607e2126125738a7446c94e68236fe411e39c016a9fe0bffe4639328abcf, equal to r8152.c.orig. NWAY_5000M_FULL is defined in enum spd_duplex at623 and used for ups_info.speed_duplex at6593; _5000bps=BIT(12) is at747; is_speed_5000 macro is at761 and used at8977; struct r8152 has u32 support_5000full:1 at1014; RTL_ADVERTISED_5000_FULL BIT(7) is at1268 and used at6531/6591/9044. r8156_eee_en()5773-5792 reads OCP_EEE_ADV2 and sets/clears MDIO_EEE_2_5GT plus MDIO_EEE_5GT according to tp->eee_adv2; eee_adv2 initializers at9876/9898 include MDIO_EEE_2_5GT|MDIO_EEE_5GT. rtl8152_get_link_ksettings()8925+ uses ETHTOOL_LINK_MODE_5000baseT_Full_BIT at8945/8969/8973, is_speed_5000 at8977, cmd->base.speed=SPEED_5000 at8978. rtl8152_set_link_ksettings()9003+ tests that link mode at9042 and sets RTL_ADVERTISED_5000_FULL at9044. r8152_set_eee()9161 and r8153_get_eee()9176 use support_2500full||support_5000full; get_eee sets 5000baseT_Full supported at9207 and common when speed&_5000bps at9209-9210. rtl8152_set_speed()6470 uses support_5000full at6530-6531 and assigns NWAY_5000M_FULL at6593. Upstream additionally contains later support_10000full/10G logic, a newer superset.",
+              "rejected_hunks=11 of13 hunks fail and only #10/#13 fuzz-match because the 5G speed/EEE enums, field, flags and setup/get/set paths already exist upstream at shifted lines (often extended with newer 10G handling). No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 746 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1269,6 +1282,9 @@ jobs:
             fi
             if [ -f source-audit/probe-745-handling.txt ]; then
               echo "probe_745_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-746-handling.txt ]; then
+              echo "probe_746_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
