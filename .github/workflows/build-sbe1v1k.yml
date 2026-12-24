@@ -316,7 +316,8 @@ jobs:
           skip_721_01 = "721-01-v7.1-net-dsa-mt7530-fix-CPU-port-VLAN-not-being-reset.patch"
           skip_721_02 = "721-02-v7.1-net-dsa-mt7530-untag-VLAN-aware-bridge-PVID.patch"
           skip_721_03 = "721-03-v7.2-net-dsa-mt7530-error-out-on-failed-reads-in-ATC-VTCR.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03)
+          skip_730_10 = "730-10-v6.19-net-phy-mxl-gpy-add-support-for-MxL86211C.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -753,6 +754,18 @@ jobs:
               "rejected_hunks=All three hunks at246/263/1624 fail because the old mt7530_dummy_poll/readx_poll_timeout and blind reads they intend to replace are already gone, replaced upstream by regmap_read_poll_timeout/regmap_read with mutex locking and error returns. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 721-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-730-10-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_730_10}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/mxl-gpy.c already defines PHY_ID_MXL86211C 0xC1335400, already has a full gpy_drivers[] entry for it, and already lists its PHY_ID_MATCH_MODEL in gpy_tbl[]. The file is byte-identical to this run's .orig after LF/BOM normalization and is newer than the patch (it also adds MxL86252/86282 and further driver callbacks), so skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/mxl-gpy.c upstream after LF/BOM normalization is 41461 bytes, SHA256 f59fa4e22024f6e44fc918884e6f85090b221fd5e09c267afb7931a4671f5b6f, byte-for-byte equal to mxl-gpy.c.orig. Upstream lines32-35 define PHY_ID_GPY245B, PHY_ID_MXL86211C 0xC1335400 at33, and also MXL86252/MXL86282. gpy_drivers[] has a complete MXL86211C entry at1404-1429: PHY_ID_MATCH_MODEL(PHY_ID_MXL86211C), name Maxlinear Ethernet MxL86211C, get_features=genphy_c45_pma_read_abilities, config_init/probe/read_status/config_intr/handle_interrupt/WOL/loopback/LED callbacks, plus newer inband_caps/inband_config and update_stats/get_phy_stats beyond the old patch. gpy_tbl[] lines1481-1498 contains the matching {PHY_ID_MATCH_MODEL(PHY_ID_MXL86211C)} at1494 (and MxL86252/86282 entries).",
+              "rejected_hunks=The two failed hunks at30 and1310 were trying to add the ID macro and gpy_tbl[] entry already present upstream at lines33 and1494; the middle hunk reported fuzz success at1475 but the full driver entry already exists at1404-1429. Upstream is a later superset with more IDs/callbacks; no semantic gap, no rebase or adapted patch is needed.",
+              "scope=Only this single 730-10 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1125,6 +1138,9 @@ jobs:
             fi
             if [ -f source-audit/probe-721-03-handling.txt ]; then
               echo "probe_721_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-730-10-handling.txt ]; then
+              echo "probe_730_10_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
