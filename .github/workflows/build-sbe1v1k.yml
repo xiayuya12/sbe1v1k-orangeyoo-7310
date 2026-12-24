@@ -328,7 +328,8 @@ jobs:
           skip_746 = "746-v7.1-r8152-Add-support-for-5Gbit-Link-Speeds-and-EEE.patch"
           skip_747 = "747-v7.1-r8152-Add-support-for-the-RTL8157-hardware.patch"
           skip_756_01 = "756-01-v7.3-net-sfp-allow-prefix-matching-in-quirk-lookup.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01)
+          skip_756_02 = "756-02-v7.3-net-sfp-add-quirks-for-OEM-XGSPONST2001-and-FS-XGS-SFP-ONT-MACI.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -909,6 +910,18 @@ jobs:
               "rejected_hunks=The sfp.c hunks at515/628/647 and sfp.h hunk at12 fail only because the prefix match macro, modified sfp_match()/lookup arguments and part_prefix_match field already exist upstream, extended by the first quirk user. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 756-01 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-756-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_756_02}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/sfp.c already has both quirk entries added by this patch: the exact-match SFP_QUIRK_F for Fiberstore FS XGS-SFP-ONT-MACI and the prefix SFP_QUIRK_F_PREFIX for OEM XGSPONST2001, both using sfp_fixup_potron with the explanatory comments. sfp_fixup_potron already masks TX_FAULT/LOS and extends startup. The file is byte-identical to this run's .orig after LF/BOM normalization; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/sfp.c upstream after LF/BOM normalization is 91077 bytes, SHA256 538ffa6f8fbaeca798754b2dec5f7c919c3bd61ba612d29672c8444b34c98808, equal to sfp.c.orig. The FS entry is present at560-565: comment explains the MAC-mode XGS-PON ONT TX_FAULT/LOS wiring and exact 16-byte PN match, then SFP_QUIRK_F(\"FS\",\"XGS-SFP-ONT-MACI\",sfp_fixup_potron) at565. The OEM entry is present at628-633: comment explains broken TX_FAULT/LOS and non-printable garbage after cold-power-up PN, then SFP_QUIRK_F_PREFIX(\"OEM\",\"XGSPONST2001\",sfp_fixup_potron) at633. sfp_fixup_potron() at450-460 already calls sfp_fixup_long_startup(sfp) and sfp_fixup_ignore_hw(sfp,SFP_F_TX_FAULT|SFP_F_LOS), applying long startup and ignoring both broken signals. The pre-patch .orig already has all these lines.",
+              "rejected_hunks=The two-hunk patch fails at its second hunk (at623) and only fuzz-matches the first at564 because both exact/prefix quirk entries and comments already exist upstream at shifted lines. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 756-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1317,6 +1330,9 @@ jobs:
             fi
             if [ -f source-audit/probe-756-01-handling.txt ]; then
               echo "probe_756_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-756-02-handling.txt ]; then
+              echo "probe_756_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
