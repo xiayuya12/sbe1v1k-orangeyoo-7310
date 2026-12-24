@@ -330,7 +330,8 @@ jobs:
           skip_756_01 = "756-01-v7.3-net-sfp-allow-prefix-matching-in-quirk-lookup.patch"
           skip_756_02 = "756-02-v7.3-net-sfp-add-quirks-for-OEM-XGSPONST2001-and-FS-XGS-SFP-ONT-MACI.patch"
           skip_761 = "761-v6.19-net-phy-mxl-gpy-add-support-for-mxl86252-and-mxl86282.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761)
+          skip_762 = "762-v7.0-net-dsa-add-tag-format-for-MxL862xx-switches.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -935,6 +936,18 @@ jobs:
               "rejected_hunks=The five hunks only partially fuzz-match (#2 at231 offset31 and #4 at1498 offset147) and #1 at31/#3 at240/#5 at1412 fail because the PHY IDs, hwmon selection/read difference, driver entries and table entries already exist upstream. Upstream equals this run's normalized .orig; no semantic gap and no rebase or adapted patch is needed.",
               "scope=Only this single 761 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-762-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_762}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains the MxL862xx DSA special tag support in all five files: DSA_TAG_PROTO_MXL862_VALUE/ DSA_TAG_PROTO_MXL862 enum, ETH_P_MXLGSW 0x88C3, NET_DSA_TAG_MXL_862XX Kconfig, Makefile object entry and the complete net/dsa/tag_mxl862xx.c driver (xmit/rcv/ops/module registration). All five normalized upstream files are byte-identical to this run's .orig. Upstream is a newer superset: it assigns DSA_TAG_PROTO_MXL862_VALUE 32 (not the older patch value30) because newer protocols were inserted before it; symbolic users match, so skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=All LF/BOM-normalized upstream files equal their .orig: include/net/dsa.h 43356 bytes SHA256 eb163e453396939695c4d7e46333743e72aa4b0a8ab8ea4478b69dd90fbd3284; include/uapi/linux/if_ether.h 9308 bytes SHA256 3b8e80de0d836b872edf92a63e1c9cf3db0a6faf65637c56fb3210ce0afc895b; net/dsa/Kconfig 8164 bytes SHA256 67e5eb25de6415e0df09ad92cb0e34c95dcd1c0db38def7d0da7cbae2b05c6f4; net/dsa/Makefile 1617 bytes SHA256 3cad84bfcd6b6f3945b135884ee3dce3925819ea58ed156d726c00e1c9b5643c; net/dsa/tag_mxl862xx.c 3099 bytes SHA256 0c44f0686fca74c2c6bd27df8bca24274773d52f504ccc2a7eb17ba1b86cd9ff. dsa.h line60 defines DSA_TAG_PROTO_MXL862_VALUE 32 (preceded by newer YT921X30/MXL_GSW1XX31) and enum line98 maps DSA_TAG_PROTO_MXL862 to it. if_ether.h lines96-98 define ETH_P_MXLGSW 0x88C3 used by MaxLinear GSW DSA. Kconfig lines113-118 define config NET_DSA_TAG_MXL_862XX tristate 'Tag driver for MaxLinear MxL862xx switches' describing native8-byte tagging for MxL86252/MxL86282. Makefile line32 has obj-$(CONFIG_NET_DSA_TAG_MXL_862XX) += tag_mxl862xx.o. tag_mxl862xx.c exists with MXL862_NAME mxl862xx, MXL862_HEADER_LEN8, mxl862_tag_xmit/rcv, dsa_device_ops mxl862_netdev_ops (.proto=DSA_TAG_PROTO_MXL862,.xmit,.rcv,.needed_headroom), MODULE_ALIAS_DSA_TAG_DRIVER and module_dsa_tag_driver. The pre-patch .orig already contains all of this.",
+              "rejected_hunks=The four rej files and Kconfig fuzz match are only textual mismatches: upstream already has the implementation, but its enum value is the coherent newer 32 rather than old30 and several new protocols/entries shifted the context. Reapplying the older patch would be wrong; no semantic gap, no rebase or adapted patch is needed.",
+              "scope=Only this single 762 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1349,6 +1362,9 @@ jobs:
             fi
             if [ -f source-audit/probe-761-handling.txt ]; then
               echo "probe_761_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-762-handling.txt ]; then
+              echo "probe_762_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; upstream enum value is newer coherent value32; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
