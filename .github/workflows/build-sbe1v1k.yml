@@ -329,7 +329,8 @@ jobs:
           skip_747 = "747-v7.1-r8152-Add-support-for-the-RTL8157-hardware.patch"
           skip_756_01 = "756-01-v7.3-net-sfp-allow-prefix-matching-in-quirk-lookup.patch"
           skip_756_02 = "756-02-v7.3-net-sfp-add-quirks-for-OEM-XGSPONST2001-and-FS-XGS-SFP-ONT-MACI.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02)
+          skip_761 = "761-v6.19-net-phy-mxl-gpy-add-support-for-mxl86252-and-mxl86282.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -922,6 +923,18 @@ jobs:
               "rejected_hunks=The two-hunk patch fails at its second hunk (at623) and only fuzz-matches the first at564 because both exact/prefix quirk entries and comments already exist upstream at shifted lines. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 756-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-761-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_761}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/mxl-gpy.c already supports MxL86252 and MxL86282: both PHY IDs are defined, mxl862x2_hwmon_read() with its different signed temperature encoding and the mxl862x2 hwmon ops/chip info exist, gpy_hwmon_register() selects them for those IDs, both phy_driver entries are present, and both gpy_tbl[] matching entries exist. The file is byte-identical to this run's .orig after LF/BOM normalization; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/mxl-gpy.c upstream after LF/BOM normalization is 41461 bytes, SHA256 f59fa4e22024f6e44fc918884e6f85090b221fd5e09c267afb7931a4671f5b6f, equal to mxl-gpy.c.orig. Upstream defines PHY_ID_MXL86252 0xC1335520 at34 and PHY_ID_MXL86282 0xC1335500 at35. mxl862x2_hwmon_read() at211-232 reads phy_read_mmd(phydev,MDIO_MMD_VEND1,VSPEC1_TEMP_STA), returns ret on error and -ENODATA when zero, then tmp=(s16)ret; tmp*=78125; tmp/=10000; *value=tmp. mxl862x2_hwmon_hwmon_ops at251-254 uses gpy_hwmon_is_visible and mxl862x2_hwmon_read; mxl862x2_hwmon_chip_info at261-264 uses those ops and gpy_hwmon_info. gpy_hwmon_register() at266-282 selects mxl862x2_hwmon_chip_info via phy_id_compare_model for MXL86252/MXL86282 (272-274) else gpy_hwmon_chip_info, then registers with it. gpy_drivers[] has the MXL86252 entry at1430-1453 (name MaxLinear Ethernet MxL86252) and MXL86282 at1454-1477 with full callbacks. gpy_tbl[] has {PHY_ID_MATCH_MODEL(PHY_ID_MXL86252)} at1495 and {PHY_ID_MATCH_MODEL(PHY_ID_MXL86282)} at1496. The pre-patch .orig already has all these lines.",
+              "rejected_hunks=The five hunks only partially fuzz-match (#2 at231 offset31 and #4 at1498 offset147) and #1 at31/#3 at240/#5 at1412 fail because the PHY IDs, hwmon selection/read difference, driver entries and table entries already exist upstream. Upstream equals this run's normalized .orig; no semantic gap and no rebase or adapted patch is needed.",
+              "scope=Only this single 761 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1333,6 +1346,9 @@ jobs:
             fi
             if [ -f source-audit/probe-756-02-handling.txt ]; then
               echo "probe_756_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-761-handling.txt ]; then
+              echo "probe_761_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
