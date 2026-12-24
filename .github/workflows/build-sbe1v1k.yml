@@ -298,7 +298,8 @@ jobs:
           skip_700_04 = "700-04-v7.0-net-sched-sch_cake-Share-config-across-cake_mq-sub-q.patch"
           skip_700_05 = "700-05-v7.0-net-sched-sch_cake-share-shaper-state-across-sub-ins.patch"
           skip_700_06 = "700-06-v7.0-selftests-tc-testing-add-selftests-for-cake_mq-qdisc.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06)
+          skip_700_07 = "700-07-v7.0-net-sched-cake-avoid-separate-allocation-of-struct-c.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -518,6 +519,18 @@ jobs:
               "upstream_evidence=The upstream file at tools/testing/selftests/tc-testing/tc-tests/qdiscs/cake_mq.json exists and normalizes to 20328 bytes, 559 lines, SHA256 53e82842d715a4f6e7ae421ccb97cd3f8d5311b5f179ff07c3fc260c9ac1d7a5 with 25 tests: 684b, 7ee8, 1f87, e9cf, 7c05, 5a77, 8f7a, 7ef7, 2e4d, b3e6, 62cd, 0df3, 9a75, cdef, 93dd, 1475, 7bf1, ee55, 6df9, 67e2, 2de4, 5f62, 038e, 7bdc, 18e0. The same normalized content is present in the run's cake_mq.json.orig (pre-patch copy) and is exactly equal to the plus-lines added by 700-06; therefore upstream is the exact patch post-image, not merely an older partial file.",
               "rejected_hunks=The patch says it would create cake_mq.json, which already exists; its single hunk (Hunk #1 FAILED at 1) attempts to add the full 559-line file again. Since upstream already has that exact content, no semantic gap exists and no rebase or replacement patch is needed.",
               "scope=Only this single 700-06 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-700-07-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_700_07}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 net/sched/sch_cake.c already embeds struct cake_sched_config initial_config in struct cake_sched_data and cake_init() uses q=&qd->initial_config without a separate kzalloc; cake_destroy() no longer frees config, cake_config_replace() only swaps the pointer and reconfigures, and no old err-free path remains. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=net/sched/sch_cake.c line 224 adds struct cake_sched_config initial_config inside struct cake_sched_data after the config pointer. cake_destroy() lines 2809-2816 only cancels the watchdog, puts the tcf block and kvfree(q->tins); the old if (q->config && !q->config->is_shared) kvfree(q->config) is gone. cake_init() lines 2834-2901 sets q=&qd->initial_config at 2838, calls cake_config_init(q,false) at 2841, assigns qd->config=q at 2848, returns errors directly (no kzalloc/goto err), and has no err label or kvfree(qd->config). cake_config_replace() lines 2903-2909 only sets qd->config=cfg and calls cake_reconfigure(sch). Searches confirm no kvfree(q->config)/kvfree(qd->config)/kzalloc(sizeof(*q))/qd->config=NULL/goto err patterns remain in the file.",
+              "rejected_hunks=All six hunks fail because the pre-embedded layout and separate allocation/free code are already gone from v7.3.10; the embedded initial_config, direct-return cake_init, simplified destroy and pointer-only replace are present at the shifted upstream lines. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 700-07 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -837,6 +850,9 @@ jobs:
             fi
             if [ -f source-audit/probe-700-06-handling.txt ]; then
               echo "probe_700_06_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-700-07-handling.txt ]; then
+              echo "probe_700_07_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
