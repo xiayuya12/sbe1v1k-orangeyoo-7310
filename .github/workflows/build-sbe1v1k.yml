@@ -292,7 +292,8 @@ jobs:
           skip_626_27 = "626-27-v6.19-net-pse-pd-pd692x0-Preserve-PSE-configuration.patch"
           skip_626_28 = "626-28-v6.19-net-pse-pd-tps23881-Add-support-for-TPS23881B.patch"
           skip_650 = "650-v7.2-net-pppoe-implement-GRO-GSO-support.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650)
+          skip_700_01 = "700-01-v7.0-net-sched-Export-mq-functions-for-reuse.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -440,6 +441,18 @@ jobs:
               "upstream_evidence=drivers/net/ppp/pppoe.c line 80 includes <net/gro.h> and line 408 uses if (!skb_is_gso(skb) && pskb_trim_rcsum(skb, len)); lines 1124-1178 define pppoe_gro_receive(), 1180-1198 pppoe_gro_complete() and 1200-1240 pppoe_gso_segment(); lines 1242-1250 define pppoe_packet_offload with type ETH_P_PPP_SES, priority 20 and .gro_receive/.gro_complete/.gso_segment callbacks; pppoe_init() lines 1268-1269 calls dev_add_offload() under IS_ENABLED(CONFIG_INET), pppoe_exit() lines 1289-1290 calls dev_remove_offload() under the same guard. net/ipv4/af_inet.c lines 1542 and 1627 already export inet_gro_receive and inet_gro_complete via EXPORT_INDIRECT_CALLABLE; net/ipv6/ip6_offload.c lines 312 and 375 already export ipv6_gro_receive and ipv6_gro_complete.",
               "rejected_hunks=The four failed hunks (include at77, GSO guard at437, init add at1355, exit remove at1374) and the fuzzy-matched GRO/GSO block all target code that upstream already has at the shifted lines listed above. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 650 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-700-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_700_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains the mq reuse exports and signatures: include/net/sch_priv.h exists with the mq_sched header, net/sched/sch_mq.c includes it, defines mq_*_common variants and exports the mq helpers in the NET_SCHED_INTERNAL namespace, and MAINTAINERS already lists include/net/sch_priv.h. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=include/net/sch_priv.h exists (926 bytes) and declares struct mq_sched plus mq_init_common, mq_destroy_common, mq_attach, mq_dump_common, mq_select_queue, mq_leaf, mq_find, mq_dump_class, mq_dump_class_stats and mq_walk. net/sched/sch_mq.c line18 includes <net/sch_priv.h>; lines48,68,120,143 define mq_destroy_common/mq_init_common/mq_attach/mq_dump_common, wrappers mq_destroy/mq_init call the common versions, and EXPORT_SYMBOL_NS_GPL(..., \"NET_SCHED_INTERNAL\") appears for mq_destroy_common (60), mq_init_common (105), mq_attach (141), mq_dump_common (184), mq_leaf (241), mq_find (251), mq_dump_class (263), mq_dump_class_stats (276). MAINTAINERS line 26679 lists F: include/net/sch_priv.h.",
+              "rejected_hunks=MAINTAINERS hunk at25077 fails because the F: include/net/sch_priv.h entry already exists at line26679. The sch_priv.h new-file hunk at1 fails because upstream already has the full 27-line header. sch_mq.c hunks #1-#11 fail because its post-image (include sch_priv.h, renamed common functions, exports) is present at shifted lines; Hunk #12 fuzz-matches existing code. Three rejects parsed from failure-logs: MAINTAINERS.rej sha256=c2aa8e731224b97e1522acc00466ee03d3f1bf625f5b8a2b0b2f42cfbf7c7a82; include/net/sch_priv.h.rej sha256=fad438bef8e061edb3993dc081c3bb09b6f450b5c7a30ed5ba3afbd15cc08018; net/sched/sch_mq.c.rej sha256=4c693cc8bcb02cd767a5c9558e12f79eb696efe46464df1dc82907bcd510e19c. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 700-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -741,6 +754,9 @@ jobs:
             fi
             if [ -f source-audit/probe-650-handling.txt ]; then
               echo "probe_650_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-700-01-handling.txt ]; then
+              echo "probe_700_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
