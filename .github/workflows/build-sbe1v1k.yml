@@ -293,7 +293,8 @@ jobs:
           skip_626_28 = "626-28-v6.19-net-pse-pd-tps23881-Add-support-for-TPS23881B.patch"
           skip_650 = "650-v7.2-net-pppoe-implement-GRO-GSO-support.patch"
           skip_700_01 = "700-01-v7.0-net-sched-Export-mq-functions-for-reuse.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01)
+          skip_700_02 = "700-02-v7.0-net-sched-sch_cake-Factor-out-config-variables-into-.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -453,6 +454,18 @@ jobs:
               "upstream_evidence=include/net/sch_priv.h exists (926 bytes) and declares struct mq_sched plus mq_init_common, mq_destroy_common, mq_attach, mq_dump_common, mq_select_queue, mq_leaf, mq_find, mq_dump_class, mq_dump_class_stats and mq_walk. net/sched/sch_mq.c line18 includes <net/sch_priv.h>; lines48,68,120,143 define mq_destroy_common/mq_init_common/mq_attach/mq_dump_common, wrappers mq_destroy/mq_init call the common versions, and EXPORT_SYMBOL_NS_GPL(..., \"NET_SCHED_INTERNAL\") appears for mq_destroy_common (60), mq_init_common (105), mq_attach (141), mq_dump_common (184), mq_leaf (241), mq_find (251), mq_dump_class (263), mq_dump_class_stats (276). MAINTAINERS line 26679 lists F: include/net/sch_priv.h.",
               "rejected_hunks=MAINTAINERS hunk at25077 fails because the F: include/net/sch_priv.h entry already exists at line26679. The sch_priv.h new-file hunk at1 fails because upstream already has the full 27-line header. sch_mq.c hunks #1-#11 fail because its post-image (include sch_priv.h, renamed common functions, exports) is present at shifted lines; Hunk #12 fuzz-matches existing code. Three rejects parsed from failure-logs: MAINTAINERS.rej sha256=c2aa8e731224b97e1522acc00466ee03d3f1bf625f5b8a2b0b2f42cfbf7c7a82; include/net/sch_priv.h.rej sha256=fad438bef8e061edb3993dc081c3bb09b6f450b5c7a30ed5ba3afbd15cc08018; net/sched/sch_mq.c.rej sha256=4c693cc8bcb02cd767a5c9558e12f79eb696efe46464df1dc82907bcd510e19c. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 700-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-700-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_700_02}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 net/sched/sch_cake.c already has struct cake_sched_config, the config pointer/embedded initial_config in cake_sched_data, and the redirected config accesses and helper functions; upstream is a later superset. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=net/sched/sch_cake.c lines 201-217 define struct cake_sched_config (rate_bps, interval, target, sync_time, buffer_config_limit, fwmark_mask/shift, rate_overhead, rate_mpu, rate_flags, tin_mode, flow_mode, atm_mode, ack_filter, is_shared). cake_sched_data lines 219-224 contain struct cake_sched_config *config and struct cake_sched_config initial_config, with the old inline config fields removed. Config accesses go through qd->config (e.g. cake_ack_filter at 1220, cake_calc_overhead at 1379-1391, enqueue paths at 1768/1803/1845/1854/1877/1909 etc.). cake_config_change is at line 2652, cake_config_init at 2818, cake_config_replace at 2903, cake_config_dump at 2911; cake_init uses q=&qd->initial_config and sets qd->config=q at lines 2837-2848; cake_mq_sched also embeds cake_sched_config at lines 3261-3264 (later cake_mq superset).",
+              "rejected_hunks=All 38 hunks fail because the pre-refactor cake_sched_data layout and direct q->config-field accesses are already gone from v7.3.10; the struct split, pointer/initial config and accessor changes are present at shifted lines. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 700-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -757,6 +770,9 @@ jobs:
             fi
             if [ -f source-audit/probe-700-01-handling.txt ]; then
               echo "probe_700_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-700-02-handling.txt ]; then
+              echo "probe_700_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
