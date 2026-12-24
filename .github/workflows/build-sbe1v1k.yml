@@ -291,7 +291,8 @@ jobs:
           skip_626_26 = "626-26-v6.19-net-pse-pd-pd692x0-Separate-configuration-parsing.patch"
           skip_626_27 = "626-27-v6.19-net-pse-pd-pd692x0-Preserve-PSE-configuration.patch"
           skip_626_28 = "626-28-v6.19-net-pse-pd-tps23881-Add-support-for-TPS23881B.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28)
+          skip_650 = "650-v7.2-net-pppoe-implement-GRO-GSO-support.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -427,6 +428,18 @@ jobs:
               "upstream_evidence=drivers/net/pse-pd/tps23881.c lines 1032-1053 define tps23881_info/enum tps23881_model with [TPS23881] dev_id 0x22 + parity-14/sram-14 firmware names and [TPS23881B] dev_id 0x24 with no firmware names (ROM-only, skip SRAM load); lines 1125-1135 make tps23881_flash_sram_fw(client,info) take info->fw_parity_name/info->fw_sram_name. tps23881_i2c_probe() retrieves i2c_get_match_data at line 1464 (null check 1465), compares exact ret != info->dev_id at 1495, calls flash only if info->fw_sram_name at 1500-1504, rejects FWREV 0xFF safe mode at 1510-1513 and logs ROM firmware at 1514-1515. ID table lines 1547-1548 and OF match lines 1554-1561 provide tps23881b with tps23881_info[TPS23881B]. Old macros TPS23881_REG_DEVID_MASK/TPS23881_DEVICE_ID and the single static fw names are absent.",
               "rejected_hunks=All seven failed hunks and the one fuzzy-matched hunk target the older single-model driver; the exact post-image (info table, dev_id 0x24, conditional SRAM load, safe-mode/ROM logging, i2c/of tps23881b matching) is already present at shifted upstream lines listed above. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 626-28 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-650-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_650}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains the full PPPoE GRO/GSO implementation proposed by 650: pppoe.c has the GRO receive/complete and GSO segmentation callbacks, the packet offload registered/unregistered under CONFIG_INET, the skb_is_gso guard and <net/gro.h>; the required GRO symbol exports are also already present in af_inet.c and ip6_offload.c. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/ppp/pppoe.c line 80 includes <net/gro.h> and line 408 uses if (!skb_is_gso(skb) && pskb_trim_rcsum(skb, len)); lines 1124-1178 define pppoe_gro_receive(), 1180-1198 pppoe_gro_complete() and 1200-1240 pppoe_gso_segment(); lines 1242-1250 define pppoe_packet_offload with type ETH_P_PPP_SES, priority 20 and .gro_receive/.gro_complete/.gso_segment callbacks; pppoe_init() lines 1268-1269 calls dev_add_offload() under IS_ENABLED(CONFIG_INET), pppoe_exit() lines 1289-1290 calls dev_remove_offload() under the same guard. net/ipv4/af_inet.c lines 1542 and 1627 already export inet_gro_receive and inet_gro_complete via EXPORT_INDIRECT_CALLABLE; net/ipv6/ip6_offload.c lines 312 and 375 already export ipv6_gro_receive and ipv6_gro_complete.",
+              "rejected_hunks=The four failed hunks (include at77, GSO guard at437, init add at1355, exit remove at1374) and the fuzzy-matched GRO/GSO block all target code that upstream already has at the shifted lines listed above. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 650 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -725,6 +738,9 @@ jobs:
             fi
             if [ -f source-audit/probe-626-28-handling.txt ]; then
               echo "probe_626_28_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-650-handling.txt ]; then
+              echo "probe_650_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
