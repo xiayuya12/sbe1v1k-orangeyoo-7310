@@ -310,7 +310,8 @@ jobs:
           skip_706_01 = "706-01-v7.3-net-pass-net_device_path_ctx-to-dev_fill_forward_path.patch"
           skip_706_02 = "706-02-v7.3-netfilter-flowtable-restore-ieee80211-forward-path.patch"
           skip_706_03 = "706-03-v7.2-netfilter-flowtable-bail-out-if-forward-path-cannot-b.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03)
+          skip_710_01 = "710-01-v7.1-net-sfp-add-quirk-for-ZOERAX-SFP-2.5G-T.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -675,6 +676,18 @@ jobs:
               "rejected_hunks=All nine hunks at95/125/143/167/179/198/209/232/276 fail because the void nft_dev_path_info and ignore-error callers are already replaced by the int-returning error propagation and dst-release bailout present upstream. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 706-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-710-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_710_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/sfp.c already contains the ZOERAX SFP-2.5G-T quirk entry using the existing sfp_quirk_oem_2_5g; the file is byte-identical to this run's .orig after LF/BOM normalization. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/sfp.c upstream after LF/BOM normalization is 91077 bytes, SHA256 538ffa6f8fbaeca798754b2dec5f7c919c3bd61ba612d29672c8444b34c98808, byte-for-byte equal to sfp.c.orig. The sfp_quirks[] table at lines529-640 already contains line639 SFP_QUIRK_S(\"ZOERAX\", \"SFP-2.5G-T\", sfp_quirk_oem_2_5g), immediately before the closing }. sfp_quirk_oem_2_5g is defined at lines486-494: sets ETHTOOL_LINK_MODE_2500baseT_Full_BIT in caps->link_modes, sets PHY_INTERFACE_MODE_2500BASEX in caps->interfaces, and calls sfp_quirk_disable_autoneg(id,caps). The same ZOERAX entry is at line639 of the pre-patch sfp.c.orig.",
+              "rejected_hunks=The single hunk at line593 tried to append the ZOERAX quirk after the Turris entries; the hunk fails only because the table has grown (upstream already has that exact entry at line639 with surrounding blank line). No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 710-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1029,6 +1042,9 @@ jobs:
             fi
             if [ -f source-audit/probe-706-03-handling.txt ]; then
               echo "probe_706_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-710-01-handling.txt ]; then
+              echo "probe_710_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
