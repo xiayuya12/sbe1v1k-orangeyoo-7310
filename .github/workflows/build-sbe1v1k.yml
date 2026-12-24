@@ -309,7 +309,8 @@ jobs:
           skip_705_02 = "705-02-v7.0-net-stmmac-Add-glue-driver-for-Motorcomm-YT6801-ethernet.patch"
           skip_706_01 = "706-01-v7.3-net-pass-net_device_path_ctx-to-dev_fill_forward_path.patch"
           skip_706_02 = "706-02-v7.3-netfilter-flowtable-restore-ieee80211-forward-path.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02)
+          skip_706_03 = "706-03-v7.2-netfilter-flowtable-bail-out-if-forward-path-cannot-b.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -662,6 +663,18 @@ jobs:
               "rejected_hunks=The netdevice.h hunks at880/932 fail because DEV_PATH_IEEE80211 and bool ieee80211 already exist at shifted upstream lines892/960; the nf_flow hunks at51/107/114 fail because .ieee80211=true and both DEV_PATH_IEEE80211 handling changes already exist at lines56/118/128. The iface.c hunk reports success with fuzz2 at1064 although upstream already has the ctx->ieee80211 block at1060-1065, so it supplies no missing functionality. Upstream is a later superset (also includes DEV_PATH_TUN); no semantic gap, no rebase or replacement patch.",
               "scope=Only this single 706-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-706-03-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_706_03}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 net/netfilter/nf_flow_table_path.c already makes nft_dev_path_info() and nft_dev_forward_path() return errors and makes nft_flow_route() bail out and release dsts when the forward path cannot be discovered or the netdevice is not registered for the flowtable. Upstream is a later superset and the file is byte-identical to this run's .orig; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=net/netfilter/nf_flow_table_path.c upstream is 8857 bytes and equals the pre-patch .orig after LF/BOM normalization (SHA256 1174c5dddf2d5070bf22d034d91748a6b1a5299a9738bec303ecdd7ac25060ce). Line105 declares static int nft_dev_path_info(struct net_device_path_stack *stack, struct nft_forward_info *info, unsigned char *ha, struct nft_flowtable *ft) and line224 declares static int nft_dev_forward_path(...). The path parser uses goto err_out on overflow/missing encap/VLAN/bridge errors (lines143-144, 164-165, 170-171, 178-179, 189) and on missing flowtable device (lines197-198); lines200-204 return 0 or err_out: dev_fill_forward_path_release(stack); return -1. nft_dev_forward_path lines236-238 returns -ENOENT when nft_dev_fill_forward_path(...) < 0 or nft_dev_path_info(...) < 0. nft_flow_route lines312-318 goes to err_dst_release when nft_dev_forward_path(...) < 0 and lines322-325 release both dst entries and return -ENOENT. Upstream also has newer DEV_PATH_TUN and adds pkt to the helper, a superset of this 6.18 adaptation.",
+              "rejected_hunks=All nine hunks at95/125/143/167/179/198/209/232/276 fail because the void nft_dev_path_info and ignore-error callers are already replaced by the int-returning error propagation and dst-release bailout present upstream. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 706-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1013,6 +1026,9 @@ jobs:
             fi
             if [ -f source-audit/probe-706-02-handling.txt ]; then
               echo "probe_706_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-706-03-handling.txt ]; then
+              echo "probe_706_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
