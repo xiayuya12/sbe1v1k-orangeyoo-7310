@@ -326,7 +326,8 @@ jobs:
           skip_744 = "744-v7.1-r8152-add-helper-functions-for-PHY-OCP-registers.patch"
           skip_745 = "745-v7.1-r8152-Add-helper-functions-for-SRAM2.patch"
           skip_746 = "746-v7.1-r8152-Add-support-for-5Gbit-Link-Speeds-and-EEE.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746)
+          skip_747 = "747-v7.1-r8152-Add-support-for-the-RTL8157-hardware.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -883,6 +884,18 @@ jobs:
               "rejected_hunks=11 of13 hunks fail and only #10/#13 fuzz-match because the 5G speed/EEE enums, field, flags and setup/get/set paths already exist upstream at shifted lines (often extended with newer 10G handling). No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 746 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-747-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_747}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/usb/r8152.c already contains RTL8157 hardware support: USB device ID 0x8157 is in rtl8152_table, chip version 0x1030 maps to RTL_VER_16, the RTL8157 v2 descriptor ops and r8157_* helpers are implemented and wired, the ADV indirect access registers and RTL8157-specific PHY/ops/runtime/power code are present, and the rtl8157 firmware entry exists. The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/usb/r8152.c upstream after LF/BOM normalization is 258036 bytes, SHA256 819e607e2126125738a7446c94e68236fe411e39c016a9fe0bffe4639328abcf, equal to r8152.c.orig. Device/version: rtl8152_table has {USB_DEVICE(VENDOR_ID_REALTEK,0x8157)} at10406; probe detection maps case0x1030 to version=RTL_VER_16 at10078-10080; RTL_VER_16 is in the enum at1249. Registers: USB_U2P3_V2_CTRL at126, USB_ADV_ADDR/DATA/CMD at160-162, ADV_CMD_* at500-503, RX_DESC_16B at544. Helpers: r8157_rx_len2723, r8157_rx_vlan_tag2730, r8157_tx_csum2744, r8157_tx_len2762, r8157_rx_csum2912, r8157_u2p3en3982, r8157_power_cut_en4335, rtl8157_runtime_enable4463, r8157_hw_phy_cfg7977, r8157_desc_init9720. struct desc_ops is at977; TX uses tp->desc_ops.tx_csum/tx_len at2777/2779 and RX uses tp->desc_ops.rx_len/rx_csum at3048/3089. r8157_desc_init9720-9734 sets rx_desc.size=sizeof(struct rx_desc_v2), align16, r8157_rx_vlan_tag/rx_csum/rx_len and tx_desc.size=sizeof(struct tx_desc_v2), align16, r8152_tx_vlan_tag/r8157_tx_csum/r8157_tx_len. rtl8152_probe_once() ops init case RTL_VER_16 at9873-9893 sets init=r8156_init, enable=rtl8156_enable, disable=rtl8153_disable, up=rtl8156_up, down=rtl8156_down, unload=rtl8153_unload, eee_get=r8153_get_eee, eee_set=r8152_set_eee, in_nway=rtl8153_in_nway, hw_phy_cfg=r8157_hw_phy_cfg (9886), autosuspend_en=rtl8157_runtime_enable (9887), change_mtu=rtl8156_change_mtu (9888), rx_buf_sz=32K, support_2500full/support_5000full, r8157_desc_init(tp) at9892. A newer RTL_VER_17 case follows at9895-9916. rtl8157 firmware string rtl8157-1.fw is at9934 and9985.",
+              "rejected_hunks=53 of 68 hunks fail and 15 fuzz-match only because the RTL8157 IDs, descriptor v2 ops, ADV/RTL8157 PHY setup, ops initializers and related helpers already exist upstream (extended with newer RTL_VER_17/10G handling). The upstream file is byte-identical to this run's normalized .orig; no semantic gap and no rebase or adapted patch is needed.",
+              "scope=Only this single 747 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1285,6 +1298,9 @@ jobs:
             fi
             if [ -f source-audit/probe-746-handling.txt ]; then
               echo "probe_746_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-747-handling.txt ]; then
+              echo "probe_747_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
