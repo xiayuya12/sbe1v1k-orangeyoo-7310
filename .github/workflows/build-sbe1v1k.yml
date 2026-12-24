@@ -295,7 +295,8 @@ jobs:
           skip_700_01 = "700-01-v7.0-net-sched-Export-mq-functions-for-reuse.patch"
           skip_700_02 = "700-02-v7.0-net-sched-sch_cake-Factor-out-config-variables-into-.patch"
           skip_700_03 = "700-03-v7.0-net-sched-sch_cake-Add-cake_mq-qdisc-for-using-cake-.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03)
+          skip_700_04 = "700-04-v7.0-net-sched-sch_cake-Share-config-across-cake_mq-sub-q.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -479,6 +480,18 @@ jobs:
               "upstream_evidence=net/sched/sch_cake.c line 70 includes <net/sch_priv.h>. Lines 3261-3264 define struct cake_mq_sched with struct mq_sched mq_priv first and (later superset) an embedded cake_sched_config cake_config; 3266-3269 cake_mq_destroy calls mq_destroy_common; 3271-3294 cake_mq_init initializes shared config and calls mq_init_common (later shared-config superset); 3296-3302 cake_mq_dump; 3304-3336 cake_mq_change; 3338-3343 cake_mq_graft returns -EOPNOTSUPP with the message; 3345-3353 cake_mq_class_ops; 3355-3367 cake_mq_qdisc_ops id cake_mq with attach mq_attach and change_real_num_tx mq_change_real_num_tx; 3367 MODULE_ALIAS_NET_SCH(\"cake_mq\"); 3369-3382 cake_module_init registers cake then cake_mq and unregisters cake on failure; 3384-3388 exit unregisters both; 3395 MODULE_IMPORT_NS(\"NET_SCHED_INTERNAL\").",
               "rejected_hunks=All three hunks fail because their insertions target an older cake file: the include already exists at line70, cake_mq_sched and its ops/callbacks already exist at lines3261-3367, and cake_module_init/exit already register/unregister cake_mq at 3369-3388. Upstream goes beyond the patch with shared config handling. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 700-03 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-700-04-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_700_04}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 net/sched/sch_cake.c already contains is_shared and the shared cake_mq configuration implementation: cake_sched_config has is_shared/sync_time, cake_config_change() and cake_config_init(is_shared), cake_config_replace()/cake_config_dump(), per-child reconfiguration, restricted sub-qdisc reconfiguration when shared, and cake_mq init/change/dump wiring. Upstream is a later superset. The patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=net/sched/sch_cake.c line 216 adds u8 is_shared to struct cake_sched_config; lines 2020-2021 use q->config->is_shared and sync_time for shared rate sync (later feature). Lines 2652-... define cake_config_change with bool *overhead_changed; line 2679 rejects nested q->is_shared change with -EOPNOTSUPP; overhead flags are set at 2718/2723; the cake_change wrapper at 2780-2807 rejects q->is_shared, calls cake_config_change and resets overhead stats. cake_config_init at 2818 takes bool is_shared and sets q->is_shared at 2830 (plus sync_time at 2831); cake_init embeds/uses initial_config at 2837-2848; cake_config_replace exists at 2903 and cake_config_dump at 2911, with cake_dump calling cake_config_dump(qd->config) at 2992. cake_mq_sched at 3261-3264 embeds cake_config; cake_mq_init at 3271-3294 calls cake_config_init(&priv->cake_config,true), cake_config_change on opt, registers mq children and calls cake_config_replace on each child; cake_mq_dump at 3296-3302 dumps shared config; cake_mq_change at 3304-3336 calls cake_config_change and resets/reconfigures each child. These are the 700-04 semantics adapted onto the later cake_mq code that embeds cake_sched_config.",
+              "rejected_hunks=12 of 14 hunks fail because the target old code has already been transformed: upstream already has is_shared, the cake_config_* split and the shared cake_mq init/change/dump logic at shifted lines; Hunk #4 and #12 only fuzzy-match existing evolved code. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 700-04 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -789,6 +802,9 @@ jobs:
             fi
             if [ -f source-audit/probe-700-03-handling.txt ]; then
               echo "probe_700_03_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-700-04-handling.txt ]; then
+              echo "probe_700_04_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
