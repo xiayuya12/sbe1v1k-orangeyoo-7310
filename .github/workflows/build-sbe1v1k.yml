@@ -306,7 +306,8 @@ jobs:
           skip_703_01 = "703-01-v7.0-net-phylink-simplify-phylink_resolve-phylink_major_c.patch"
           skip_703_02 = "703-02-v7.0-net-phylink-introduce-helpers-for-replaying-link-cal.patch"
           skip_704 = "704-v7.3-net-phylink-treat-PSGMII-as-an-inband-capable-interface.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704)
+          skip_705_02 = "705-02-v7.0-net-stmmac-Add-glue-driver-for-Motorcomm-YT6801-ethernet.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -622,6 +623,18 @@ jobs:
               "upstream_evidence=drivers/net/phy/phylink.c phylink_get_inband_type() lines 1038-1052 lists case PHY_INTERFACE_MODE_PSGMII at line 1042 alongside SGMII/QSGMII/QUSGMII/USXGMII/10G_QXGMII and returns INBAND_CISCO_SGMII. phylink_mii_c22_pcs_decode_state() lines 4197-4202 lists SGMII, PSGMII, QSGMII and decodes via phylink_decode_sgmii_word when in-band enabled. phylink_mii_c22_pcs_encode_advertisement() lines 4278-4281 lists SGMII, PSGMII, QSGMII and returns 0x0001. include/linux/phylink.h phylink_get_link_timer_ns() lines 790-798 lists PSGMII at line 794 alongside SGMII and returns 1600000. Pre-patch phylink.c.orig/phylink.h.orig already have the same PSGMII lines at lines1042/4198/4279 and794.",
               "rejected_hunks=The three phylink.c hunks at1036/4107/4187 and the phylink.h hunk at762 fail because all four additions already exist at shifted upstream lines 1042/4198/4279 and 794. No semantic gap, so no rebase or replacement patch is needed.",
               "scope=Only this single 704 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-705-02-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_705_02}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 already contains drivers/net/ethernet/stmicro/stmmac/dwmac-motorcomm.c (equal to the pre-patch .orig), the Makefile CONFIG_DWMAC_MOTORCOMM entry, and the Kconfig DWMAC_MOTORCOMM symbol. The YT6801 Motorcomm DWMAC glue support is already present in a later refactored form; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/ethernet/stmicro/stmmac/dwmac-motorcomm.c exists upstream with 387 lines and SHA256 36bc14e7a9c7d93808ffda7676124ace80394241c808a7b6bc87a7c4d23a80f7 after LF normalization; it is byte-for-byte equal to the pre-patch dwmac-motorcomm.c.orig (9875 bytes). It registers DRIVER_NAME dwmac-motorcomm, PCI_VENDOR_ID_MOTORCOMM 0x1f0a, PCI_DEVICE(...0x6801), dwmac_motorcomm_pci_driver and module_pci_driver, and uses the newer stmmac_libpci helpers. Makefile upstream line53 is obj-$(CONFIG_DWMAC_MOTORCOMM) += dwmac-motorcomm.o. Kconfig upstream lines398-405 define config DWMAC_MOTORCOMM tristate \"Motorcomm PCI DWMAC support\", depends on PCI, select MOTORCOMM_PHY, select STMMAC_LIBPCI. The pre-patch Makefile.orig and Kconfig.orig already have the same entries at lines53 and398-405.",
+              "rejected_hunks=The new-file hunk for dwmac-motorcomm.c at line1 fails because the file already exists and equals the pre-patch .orig; the Makefile hunk at line46 fails because the CONFIG_DWMAC_MOTORCOMM object entry already exists. The Kconfig hunk reports success with fuzz2 at404, but upstream already has the same DWMAC_MOTORCOMM symbol block (with the later STMMAC_LIBPCI select), so it supplies no missing functionality. The old 410-line driver patch has been superseded by the upstream 387-line refactor; no semantic gap and no rebase or replacement patch is needed.",
+              "scope=Only this single 705-02 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -965,6 +978,9 @@ jobs:
             fi
             if [ -f source-audit/probe-704-handling.txt ]; then
               echo "probe_704_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-705-02-handling.txt ]; then
+              echo "probe_705_02_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
