@@ -303,7 +303,8 @@ jobs:
           skip_701_02 = "701-02-v7.0-net-sched-sch_cake-fixup-cake_mq-rate-adjustment-for.patch"
           skip_701_03 = "701-03-v7.2-net-sched-sch_cake-skip-clearing-unused-tins-during-.patch"
           skip_702 = "702-v7.0-net-phylink-fix-NULL-pointer-deref-in-phylink_major_.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702)
+          skip_703_01 = "703-01-v7.0-net-phylink-simplify-phylink_resolve-phylink_major_c.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -583,6 +584,18 @@ jobs:
               "upstream_evidence=drivers/net/phy/phylink.c phylink_major_config() lines 1239-1300: line 1242 initializes struct phylink_pcs *pcs = NULL; lines 1253-1265 call mac_select_pcs and set pcs_changed = pl->pcs != pcs; in the pcs_changed block lines 1290-1300, lines 1293-1294 clear the old pl->pcs->phylink only if pl->pcs exists, lines 1296-1297 are exactly if (pcs) pcs->phylink = pl; then line 1299 assigns pl->pcs = pcs. The pre-patch phylink.c.orig already has the same if (pcs) guard at lines 1296-1297 and there is no unguarded pcs->phylink assignment.",
               "rejected_hunks=The single hunk at line 1287 tries to add if (pcs) before pcs->phylink = pl, but upstream already contains that exact guard at lines 1296-1297 (line-number offset only). Upstream equals the patch post-image with no missing logic; no rebase or replacement patch is needed.",
               "scope=Only this single 702 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
+          (Path("source-audit") / "probe-703-01-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_703_01}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/phy/phylink.c already carries the simplified phylink_resolve()->phylink_major_config() path, further extended by a force_major_config trigger (a later superset). The original patch is a no-functional-change nesting cleanup and upstream already has it; skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/phy/phylink.c line 81 has bool force_major_config. In phylink_resolve() lines 1699-1711 the old nested if (mac_config) { if (interface changed) {...} } has been replaced by the combined condition if ((mac_config && link_state.interface != pl->link_config.interface) || pl->force_major_config) { if (cur_link_state) { phylink_link_down(pl); cur_link_state=false; } phylink_major_config(pl,false,&link_state); pl->link_config.interface=link_state.interface; pl->force_major_config=false; }. The force flag is set at line 4430 and cleared at 1710. The pre-patch phylink.c.orig already has the same combined condition and force_major_config field at the same lines, i.e. upstream is later than the trivial nesting cleanup.",
+              "rejected_hunks=The single hunk at line 1681 tries to collapse the old nested if(mac_config){if(interface changed){...}} into one condition, but v7.3.10 already has the collapsed condition at lines 1699-1700 and further extended it with || pl->force_major_config. No semantic gap, so no rebase or replacement patch is needed.",
+              "scope=Only this single 703-01 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
@@ -917,6 +930,9 @@ jobs:
             fi
             if [ -f source-audit/probe-702-handling.txt ]; then
               echo "probe_702_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-703-01-handling.txt ]; then
+              echo "probe_703_01_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
