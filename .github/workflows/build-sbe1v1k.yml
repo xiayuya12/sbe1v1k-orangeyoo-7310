@@ -334,7 +334,8 @@ jobs:
           skip_764 = "764-v7.0-net-dsa-add-basic-initial-driver-for-MxL862xx-switch.patch"
           skip_765 = "765-v7.0-net-dsa-mxl862xx-rename-MDIO-op-arguments.patch"
           skip_766 = "766-v7.0-net-dsa-mxl862xx-don-t-set-user_mii_bus.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766)
+          skip_767 = "767-v7.0-net-dsa-mxl862xx-don-t-read-out-of-bounds.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -987,6 +988,18 @@ jobs:
               "rejected_hunks=The single hunk in mxl862xx.c.rej expects to delete ds->user_mii_bus = bus; after bus->priv = priv;. Upstream already lacks that line (zero occurrences), so the delete hunk cannot apply at its old line149. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 766 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-767-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_767}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mxl862xx/mxl862xx-host.c already avoids the odd-size tail over-read in mxl862xx_api_wrap(): for the final partially filled word when (i*2+1)==size it reads only the single low byte *(u8 *)&data[i] instead of a full __le16 data[i]. Upstream is a newer superset that also computes CRC-16 and packs the CRC low byte into the high byte of that final word; the out-of-bounds protection is present and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mxl862xx/mxl862xx-host.c upstream after LF/BOM normalization is 14264 bytes, SHA256 04f64537b267f95d12092f2521ee0ed6281fc367eac79e14c05e1b51f636fd03, equal to mxl862xx-host.c.orig. mxl862xx_api_wrap() at330 computes max=(size+1)/2 at343 and its write loop at372-415 uses u16 val. Lines385-390 handle i==max (CRC word; odd size uses crc>>8). The critical branch at391-398 is else if ((i*2+1)==size) { /* Special handling for last BYTE if it's not WORD aligned to avoid reading beyond the allocated data structure. Pack the CRC low byte into the high byte ... */ val = *(u8 *)&data[i] | ((crc & 0xff) << 8); }. Only the normal full-word branch at399-401 uses get_unaligned_le16(&data[i]); mxl862xx_reg_write at410-412 sends val. The read loop at424-460 has the matching odd-tail branch at450-456, writing only *(uint8_t *)&data[i]=ret&0xff and taking the CRC byte from the high byte. The pre-patch .orig already has all of this.",
+              "rejected_hunks=The single hunk at old line175 expects to replace direct le16_to_cpu(data[i]) with an odd-size *(u8 *)&data[i] guard. Upstream already has the guard (with a newer CRC-16 packing design) at391-398, and the old direct call shape shifted away; no semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 767 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1413,6 +1426,9 @@ jobs:
             fi
             if [ -f source-audit/probe-766-handling.txt ]; then
               echo "probe_766_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-767-handling.txt ]; then
+              echo "probe_767_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
