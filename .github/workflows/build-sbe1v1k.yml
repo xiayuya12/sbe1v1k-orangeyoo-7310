@@ -337,7 +337,8 @@ jobs:
           skip_767 = "767-v7.0-net-dsa-mxl862xx-don-t-read-out-of-bounds.patch"
           skip_768 = "768-v7.1-net-dsa-MxL862xx-don-t-force-enable-MAXLINEAR_GPHY.patch"
           skip_769 = "769-v7.1-net-dsa-mxl862xx-add-CRC-for-MDIO-communication.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767, skip_768, skip_769)
+          skip_770 = "770-v7.1-net-dsa-mxl862xx-use-RST_DATA-to-skip-writing-zero-w.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767, skip_768, skip_769, skip_770)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -1033,6 +1034,19 @@ jobs:
               "rejected_hunks=The five rejects and all failed hunks are textual mismatches against a newer post-CRC implementation: Kconfig already selects CRC16; host.c already has CRC-6/CRC-16 and work/init/shutdown code at shifted lines; host.h prototypes already exist at8-9; mxl862xx.c already has init/shutdown call sites at2129/2145/2168/2195; mxl862xx.h already has crc_err_work and the equivalent flags bit. Upstream equals the normalized .orig in all five files. No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 769 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-770-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_770}",
+              "semantic_gap=none",
+              "orig_measurement=drivers/net/dsa/mxl862xx/mxl862xx-host.c.orig is 14264 bytes, SHA256 04f64537b267f95d12092f2521ee0ed6281fc367eac79e14c05e1b51f636fd03; the LF/BOM-normalized upstream Linux v7.3.10 file is byte-identical to it (506 lines). The run 51826589571 rej is 307 bytes SHA256 1386cb66a1ed98d829c4287bdcff9c4cce8b4594ecb7177d1688175a2e5d68a3.",
+              "reason=Linux v7.3.10 drivers/net/dsa/mxl862xx/mxl862xx-host.c already implements the complete RST_DATA optimization: the mxl862xx_rst_data() helper issues MMD_API_RST_DATA, RST_DATA_THRESHOLD is 5, mxl862xx_api_wrap() counts zero words (including an odd final byte), calls RST_DATA when the threshold is reached, sets use_rst, and skips zero-valued data words in the TX loop while preserving the final CRC word. Upstream is a newer superset that also keeps the CRC-6/CRC-16 protection, and it uses get_unaligned_le16() for the zero-word scan. The file is byte-identical to this run's .orig after normalization, so the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=MMD_API_RST_DATA is defined as 8 at line34. mxl862xx_rst_data() at288-291 is static int mxl862xx_rst_data(struct mxl862xx_priv *priv) { return mxl862xx_issue_cmd(priv, MMD_API_RST_DATA, 0); }. Lines293-296 explain the break-even threshold and line297 defines #define RST_DATA_THRESHOLD 5. mxl862xx_api_wrap() at330 has at334 bool use_rst = false; and at335 unsigned int zeros; (these are the two variables the failed hunk at329 tried to add). After busy wait at345-347, lines349-358 count zero words: for (i = 0, zeros = 0; i < size / 2 && zeros < RST_DATA_THRESHOLD; i++) if (!get_unaligned_le16(&data[i])) zeros++; and if (zeros < RST_DATA_THRESHOLD && (size & 1) && !*(u8 *)&data[i]) zeros++;. Lines360-365 then call ret = mxl862xx_rst_data(priv) at361, error goto out at362-363, and use_rst = true at364. The CRC-16 is still computed at370 (crc=crc16(0xffff,(const u8*)data,size)). In the TX loop372-415, lines403-408 contain the comment After RST_DATA, skip zero data words ... never skip the CRC word at the final word and the code if (use_rst && i < max && val == 0) continue;, so writes for zero-valued words are skipped except the final CRC word; lines410-412 still write non-skipped val. The RX loop at424+ and all existing CRC-16/CRC-6 logic remain intact.",
+              "rejected_hunks=The single failed hunk #2 at329 expects to add bool use_rst=false and unsigned int zeros; upstream already has both at334-335. Hunk #1 at296, #3 at375 and #4 at436 only fuzz-matched because the helper/threshold, zero-count/RST_DATA block and zero-word skip block already exist at shifted lines288-297,349-365 and403-408. No semantic gap, so no rebase or adapted patch is needed; an7581 tag code and CRC logic are untouched.",
+              "scope=Only this single 770 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1468,6 +1482,9 @@ jobs:
             fi
             if [ -f source-audit/probe-769-handling.txt ]; then
               echo "probe_769_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-770-handling.txt ]; then
+              echo "probe_770_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
