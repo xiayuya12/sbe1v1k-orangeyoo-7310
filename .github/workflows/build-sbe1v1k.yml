@@ -338,7 +338,8 @@ jobs:
           skip_768 = "768-v7.1-net-dsa-MxL862xx-don-t-force-enable-MAXLINEAR_GPHY.patch"
           skip_769 = "769-v7.1-net-dsa-mxl862xx-add-CRC-for-MDIO-communication.patch"
           skip_770 = "770-v7.1-net-dsa-mxl862xx-use-RST_DATA-to-skip-writing-zero-w.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767, skip_768, skip_769, skip_770)
+          skip_771 = "771-v7.1-net-dsa-mxl862xx-cancel-pending-work-on-probe-error.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767, skip_768, skip_769, skip_770, skip_771)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -1047,6 +1048,19 @@ jobs:
               "rejected_hunks=The single failed hunk #2 at329 expects to add bool use_rst=false and unsigned int zeros; upstream already has both at334-335. Hunk #1 at296, #3 at375 and #4 at436 only fuzz-matched because the helper/threshold, zero-count/RST_DATA block and zero-word skip block already exist at shifted lines288-297,349-365 and403-408. No semantic gap, so no rebase or adapted patch is needed; an7581 tag code and CRC logic are untouched.",
               "scope=Only this single 770 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-771-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_771}",
+              "semantic_gap=none",
+              "orig_measurement=drivers/net/dsa/mxl862xx/mxl862xx.c.orig is 65939 bytes SHA256 c49368902d1b7f313b879840c29b0f9c0989728735e46bd338e1ad6e11ee71e2 (2223 lines); the LF/BOM-normalized upstream Linux v7.3.10 file is byte-identical to it. The run 51829389747 mxl862xx.c.rej is 599 bytes SHA256 fc24471d75a7e90e451ccae785dd2efc5813082f2a4f66e4448c74a925aec721.",
+              "reason=Linux v7.3.10 mxl862xx_probe() already stores the return value of dsa_register_switch(ds) in err and on failure calls mxl862xx_host_shutdown(priv), which cancels the pending crc_err_work via cancel_work_sync, then returns err. It also sets MXL862XX_FLAG_WORK_STOPPED and cancels port host_flood_work entries, a newer superset that makes probe cleanup complete. The file is identical to this run's .orig after normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=mxl862xx_probe() at2102 declares int err, i; at2107. It calls mxl862xx_host_init(priv) at2129, initializes per-port host_flood_work/stats_lock in the loop at2131-2136 and stats_work at2138, then dev_set_drvdata(dev,ds) at2140. At2142 it now does err = dsa_register_switch(ds); (not the old direct return). The failure path at2143-2148 is if (err) { set_bit(MXL862XX_FLAG_WORK_STOPPED, &priv->flags); mxl862xx_host_shutdown(priv); for (i = 0; i < MXL862XX_MAX_PORTS; i++) cancel_work_sync(&priv->ports[i].host_flood_work); }. Line2150 returns err. mxl862xx_host_shutdown() at503-506 of mxl862xx-host.c calls cancel_work_sync(&priv->crc_err_work), so the CRC error work is canceled on failed registration. Lines2164-2168/2192-2198 show analogous cleanup on remove/shutdown. All required cleanup and error return semantics are present; upstream is newer than the patch and adds WORK_STOPPED plus host_flood_work cancellation.",
+              "rejected_hunks=Hunk #1 at407 failed because upstream already declares err (together with i, int err, i at2107), not a separate int err line. Hunk #2 at428 failed because upstream already replaced return dsa_register_switch(ds) with err=dsa_register_switch(ds) and the if(err) shutdown/cancel cleanup plus return err at2142-2150. These are shifted line number/textual conflicts only; no semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 771 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1485,6 +1499,9 @@ jobs:
             fi
             if [ -f source-audit/probe-770-handling.txt ]; then
               echo "probe_770_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-771-handling.txt ]; then
+              echo "probe_771_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
