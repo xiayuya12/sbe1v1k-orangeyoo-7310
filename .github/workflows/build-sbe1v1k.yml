@@ -332,7 +332,8 @@ jobs:
           skip_761 = "761-v6.19-net-phy-mxl-gpy-add-support-for-mxl86252-and-mxl86282.patch"
           skip_762 = "762-v7.0-net-dsa-add-tag-format-for-MxL862xx-switches.patch"
           skip_764 = "764-v7.0-net-dsa-add-basic-initial-driver-for-MxL862xx-switch.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764)
+          skip_765 = "765-v7.0-net-dsa-mxl862xx-rename-MDIO-op-arguments.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -961,6 +962,18 @@ jobs:
               "rejected_hunks=The nine rejects and the drivers/net/dsa/Kconfig fuzz-match are textual only: all target files already exist upstream and are identical to the pre-patch .orig, so patch764 sees existing files and its single creation hunks all fail at1 (drivers/net/dsa/Makefile fails at19 while adding the directory object). Upstream already has the complete basic driver and wiring; no semantic gap, no rebase or adapted patch is needed.",
               "scope=Only this single 764 patch is omitted from generic/backport-7.3. The original 6.18 files and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-765-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_765}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mxl862xx/mxl862xx.c already uses the renamed MDIO callback arguments addr/regnum and the corresponding mdio_relay_data assignments throughout. The file is byte-identical to this run's .orig after LF/BOM normalization; the patch is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mxl862xx/mxl862xx.c upstream after LF/BOM normalization is 65939 bytes, SHA256 c49368902d1b7f313b879840c29b0f9c0989728735e46bd338e1ad6e11ee71e2, equal to mxl862xx.c.orig. The functions have moved down to172+ because the driver gained newer code, and already carry the renamed arguments: mxl862xx_phy_read_mmd at172-187 takes (priv,int addr,int devadd,int regnum), sets .phy=addr,.mmd=devadd,.reg=cpu_to_le16(regnum), calls MXL862XX_API_READ(priv,INT_GPHY_READ,param) and returns le16_to_cpu(param.data); mxl862xx_phy_write_mmd at189-200 takes (priv,int addr,int devadd,int regnum,u16 data), sets the same .phy=addr/.reg=cpu_to_le16(regnum)/.data=cpu_to_le16(data) and calls MXL862XX_API_WRITE(priv,INT_GPHY_WRITE,param). mxl862xx_phy_read_mii_bus at202-205 takes int addr and calls mxl862xx_phy_read_mmd(bus->priv,addr,0,regnum); mxl862xx_phy_write_mii_bus at207-211 takes int addr and calls write_mmd(bus->priv,addr,0,regnum,val); mxl862xx_phy_read_c45_mii_bus at213-217 takes int addr and calls read_mmd(bus->priv,addr,devadd,regnum); mxl862xx_phy_write_c45_mii_bus at219-223 takes int addr and calls write_mmd(bus->priv,addr,devadd,regnum,val). mxl862xx_setup_mdio() wires bus->read_c45/write_c45/read/write to these at282-285. The pre-patch .orig already has all these lines.",
+              "rejected_hunks=The two hunks at44 and61 fail because those MDIO functions have already been renamed to addr/regnum upstream and now live at172-223 (newer code inserted before them shifted the context). No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 765 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1381,6 +1394,9 @@ jobs:
             fi
             if [ -f source-audit/probe-764-handling.txt ]; then
               echo "probe_764_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-765-handling.txt ]; then
+              echo "probe_765_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
