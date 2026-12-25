@@ -333,7 +333,8 @@ jobs:
           skip_762 = "762-v7.0-net-dsa-add-tag-format-for-MxL862xx-switches.patch"
           skip_764 = "764-v7.0-net-dsa-add-basic-initial-driver-for-MxL862xx-switch.patch"
           skip_765 = "765-v7.0-net-dsa-mxl862xx-rename-MDIO-op-arguments.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765)
+          skip_766 = "766-v7.0-net-dsa-mxl862xx-don-t-set-user_mii_bus.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -974,6 +975,18 @@ jobs:
               "rejected_hunks=The two hunks at44 and61 fail because those MDIO functions have already been renamed to addr/regnum upstream and now live at172-223 (newer code inserted before them shifted the context). No semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 765 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-766-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_766}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mxl862xx/mxl862xx.c no longer assigns ds->user_mii_bus = bus; anywhere (the string user_mii_bus has zero occurrences). mxl862xx_setup_mdio() goes directly from bus->priv = priv; at279 to bus->name at280 and registers the mbus via devm_of_mdiobus_register() without user_mii_bus. The file is byte-identical to this run's .orig after LF/BOM normalization; the deletion is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mxl862xx/mxl862xx.c upstream after LF/BOM normalization is 65939 bytes, SHA256 c49368902d1b7f313b879840c29b0f9c0989728735e46bd338e1ad6e11ee71e2, equal to mxl862xx.c.orig. Searching the entire upstream file for user_mii_bus returns zero matches. mxl862xx_setup_mdio() at267-297: allocates bus via devm_mdiobus_alloc at275; bus->priv=priv at279; the next line280 is bus->name=KBUILD_MODNAME \"-mii\"; lines282-285 wire read_c45/write_c45/read/write; line293 calls devm_of_mdiobus_register(dev,bus,mdio_np). There is no ds->user_mii_bus=bus assignment. The pre-patch .orig already has the identical post-deletion content.",
+              "rejected_hunks=The single hunk in mxl862xx.c.rej expects to delete ds->user_mii_bus = bus; after bus->priv = priv;. Upstream already lacks that line (zero occurrences), so the delete hunk cannot apply at its old line149. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 766 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1397,6 +1410,9 @@ jobs:
             fi
             if [ -f source-audit/probe-765-handling.txt ]; then
               echo "probe_765_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-766-handling.txt ]; then
+              echo "probe_766_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
