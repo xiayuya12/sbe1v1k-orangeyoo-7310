@@ -335,7 +335,8 @@ jobs:
           skip_765 = "765-v7.0-net-dsa-mxl862xx-rename-MDIO-op-arguments.patch"
           skip_766 = "766-v7.0-net-dsa-mxl862xx-don-t-set-user_mii_bus.patch"
           skip_767 = "767-v7.0-net-dsa-mxl862xx-don-t-read-out-of-bounds.patch"
-          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767)
+          skip_768 = "768-v7.1-net-dsa-MxL862xx-don-t-force-enable-MAXLINEAR_GPHY.patch"
+          skip_backport = (skip_010, skip_050, skip_113_01, skip_113_02, skip_200, skip_211_01, skip_211_02, skip_434, skip_435, skip_436, skip_436_fmsh, skip_437_fmsh, skip_438_01, skip_438_02, skip_438_03, skip_440, skip_502, skip_613_07, skip_626_25, skip_626_26, skip_626_27, skip_626_28, skip_650, skip_700_01, skip_700_02, skip_700_03, skip_700_04, skip_700_05, skip_700_06, skip_700_07, skip_701_01, skip_701_02, skip_701_03, skip_702, skip_703_01, skip_703_02, skip_704, skip_705_02, skip_706_01, skip_706_02, skip_706_03, skip_710_01, skip_711, skip_720, skip_721_01, skip_721_02, skip_721_03, skip_730_10, skip_730_11, skip_736, skip_737_01, skip_740, skip_741, skip_743, skip_744, skip_745, skip_746, skip_747, skip_756_01, skip_756_02, skip_761, skip_762, skip_764, skip_765, skip_766, skip_767, skip_768)
           for kind in ("backport", "pending", "hack"):
               src = gen / f"{kind}-6.18"
               if src.is_dir():
@@ -1000,6 +1001,18 @@ jobs:
               "rejected_hunks=The single hunk at old line175 expects to replace direct le16_to_cpu(data[i]) with an odd-size *(u8 *)&data[i] guard. Upstream already has the guard (with a newer CRC-16 packing design) at391-398, and the old direct call shape shifted away; no semantic gap, so no rebase or adapted patch is needed.",
               "scope=Only this single 767 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
           ]) + "\n")
+          (Path("source-audit") / "probe-768-handling.txt").write_text("\n".join([
+              "decision=SKIP_COPY_TO_7.3_ONLY",
+              f"patch={skip_768}",
+              "semantic_gap=none",
+              "reason=Linux v7.3.10 drivers/net/dsa/mxl862xx/Kconfig already has config NET_DSA_MXL862 without any select MAXLINEAR_GPHY (the string MAXLINEAR_GPHY has zero occurrences in the file). It only selects CRC16 and NET_DSA_TAG_MXL_862XX after depends on NET_DSA. The file is byte-identical to this run's .orig after LF/BOM normalization; the deletion is already applied and skipping is lossless.",
+              "upstream_repo=https://github.com/gregkh/linux",
+              "upstream_tag=v7.3.10",
+              "upstream_commit=ea5adf2e9e933a41805de530979d773340ee0cc0",
+              "upstream_evidence=drivers/net/dsa/mxl862xx/Kconfig upstream after LF/BOM normalization is 398 bytes, SHA256 ca6eca857a5a39881850418f096184050a545b25d4595012fa67c6b4a357e48b, equal to Kconfig.orig. Its first lines are: config NET_DSA_MXL862 at2; tristate \"MaxLinear MxL862xx\" at3; depends on NET_DSA at4; select CRC16 at5; select NET_DSA_TAG_MXL_862XX at6; help at7 describing the MaxLinear MxL862xx family and MxL86282 eight 2.5G PHYs / MxL86252 five 2.5G PHYs. Searching the whole file for MAXLINEAR_GPHY returns zero matches. The pre-patch .orig already has the identical content without that select.",
+              "rejected_hunks=The single delete hunk at2 expects to remove the line select MAXLINEAR_GPHY between depends on NET_DSA and select NET_DSA_TAG_MXL_862XX. Upstream already lacks that line (zero occurrences), retaining only newer select CRC16 plus the tag driver select, so the delete hunk cannot apply. No semantic gap, so no rebase or adapted patch is needed.",
+              "scope=Only this single 768 patch is omitted from generic/backport-7.3. The original 6.18 file and all other patch copies are unchanged.",
+          ]) + "\n")
           (Path("source-audit") / "probe-010-handling.txt").write_text("\n".join([
               "decision=SKIP_COPY_TO_7.3_ONLY",
               f"patch={skip_010}",
@@ -1429,6 +1442,9 @@ jobs:
             fi
             if [ -f source-audit/probe-767-handling.txt ]; then
               echo "probe_767_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
+            fi
+            if [ -f source-audit/probe-768-handling.txt ]; then
+              echo "probe_768_handling=skip-copy-to-7.3-only (already implemented upstream in v7.3.10; no semantic gap)"
             fi
             echo "source_audit_files:"
             find source-audit -maxdepth 2 -type f | sort | sed 's/^/  /'
