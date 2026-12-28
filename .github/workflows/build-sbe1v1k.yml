@@ -15,6 +15,10 @@ on:
         description: "Stop after target/linux/prepare"
         type: boolean
         default: false
+      testing_kernel:
+        description: "Enable CONFIG_TESTING_KERNEL=y before make defconfig"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -85,7 +89,13 @@ jobs:
           EOF
           fi
           grep -qx 'CONFIG_PACKAGE_dropbear=y' .config || echo 'CONFIG_PACKAGE_dropbear=y' >> .config
+          if [ "${{ inputs.testing_kernel }}" = "true" ]; then
+            grep -qx 'CONFIG_TESTING_KERNEL=y' .config || echo 'CONFIG_TESTING_KERNEL=y' >> .config
+          fi
           make defconfig
+          if [ "${{ inputs.testing_kernel }}" = "true" ]; then
+            grep -q '^CONFIG_TESTING_KERNEL=y$' .config
+          fi
           grep -q 'CONFIG_PACKAGE_dropbear=y' .config
 
       - name: Cache dl and toolchain
