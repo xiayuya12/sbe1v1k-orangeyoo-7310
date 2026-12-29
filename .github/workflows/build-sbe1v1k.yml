@@ -19,6 +19,14 @@ on:
         description: "Enable CONFIG_TESTING_KERNEL=y before make defconfig"
         type: boolean
         default: false
+      openwrt_repository:
+        description: "OpenWrt source repository owner/name (isolated fork allowed)"
+        required: true
+        default: "hurrian/openwrt-w1700k"
+      stop_after_kernel_config:
+        description: "Experiment only: stop after generating the target kernel .config"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,10 +51,10 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
           df -h
 
-      - name: Checkout hurrian/openwrt-w1700k (primary source tree)
+      - name: Checkout OpenWrt source tree
         uses: actions/checkout@v4
         with:
-          repository: hurrian/openwrt-w1700k
+          repository: ${{ inputs.openwrt_repository }}
           ref: ${{ inputs.hurrian_ref }}
           path: openwrt
           fetch-depth: 1
@@ -120,11 +128,48 @@ jobs:
           if [ "${{ inputs.stop_after_prepare }}" = "true" ]; then
             exit 0
           fi
+          if [ "${{ inputs.stop_after_kernel_config }}" = "true" ]; then
+            make -j4 tools/compile V=s 2>&1 | tee -a ../logs/build.log
+            make -j"$(nproc)" target/linux/dtb V=s 2>&1 | tee -a ../logs/build.log
+            exit 0
+          fi
           make -j4 tools/compile V=s 2>&1 | tee -a ../logs/build.log
           make -j"$(nproc)" toolchain/compile V=s 2>&1 | tee -a ../logs/build.log
           make -j"$(nproc)" target/linux/compile V=s 2>&1 | tee -a ../logs/build.log
           make -j"$(nproc)" package/base-files/compile package/busybox/compile package/dropbear/compile V=s 2>&1 | tee -a ../logs/build.log
           make -j"$(nproc)" V=s 2>&1 | tee -a ../logs/build.log
+
+      - name: Stage final kernel .config
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -rf final-config
+          mkdir -p final-config
+          if [ -f openwrt/.config ]; then
+            cp openwrt/.config final-config/openwrt.config
+          fi
+          KCFG="$(find openwrt/build_dir -path '*/linux-qualcommbe_ipq95xx/linux-7.3/.config' -type f -print -quit 2>/dev/null || true)"
+          if [ -n "$KCFG" ]; then
+            KDIR="$(dirname "$KCFG")"
+            cp "$KCFG" final-config/linux-7.3.config
+            for extra in target set override old prev; do
+              if [ -f "$KDIR/.config.$extra" ]; then
+                cp "$KDIR/.config.$extra" "final-config/linux-7.3.config.$extra"
+              fi
+            done
+            grep -E '^(# )?CONFIG_(IPQ_GCC_9574|PINCTRL_IPQ9574|IPQ_CMN_PLL|INTERCONNECT_QCOM|QCOM_SMD_RPM|QCOM_PPE|PCS_QCOM_IPQ9574|PSTORE|PSTORE_RAM|PSTORE_CONSOLE|SERIAL_EARLYCON|SERIAL_MSM)[ =]' "$KCFG" || true
+          else
+            echo "WARN: final target kernel .config not found"
+          fi
+
+      - name: Upload final config artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbe1v1k-hurrian-73-config-${{ github.run_id }}
+          path: final-config/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Collect initramfs FIT and sha256sums.txt
         if: success() && !inputs.stop_after_prepare
