@@ -172,7 +172,7 @@ jobs:
           retention-days: 14
 
       - name: Collect initramfs FIT and sha256sums.txt
-        if: success() && !inputs.stop_after_prepare
+        if: success() && !inputs.stop_after_prepare && !inputs.stop_after_kernel_config
         run: |
           set -euo pipefail
           rm -rf out
@@ -185,7 +185,7 @@ jobs:
           cat out/sha256sums.txt
 
       - name: Upload RAM-boot artifact
-        if: success() && !inputs.stop_after_prepare
+        if: success() && !inputs.stop_after_prepare && !inputs.stop_after_kernel_config
         uses: actions/upload-artifact@v4
         with:
           name: sbe1v1k-hurrian-73-ramboot-${{ github.run_id }}
